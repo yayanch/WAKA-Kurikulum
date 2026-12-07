@@ -1,10 +1,53 @@
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const DATA_STORE_PATH = path.join(__dirname, 'curriculum-data.json');
+
+const VALID_MODULE_IDS = new Set([
+  'kalender',
+  'jadwal',
+  'staff',
+  'dokumen',
+  'walikelas',
+  'drive',
+]);
+
+interface StoredModuleEntry {
+  moduleId: string;
+  items: unknown[];
+  sourceLabel: string;
+  updatedAt: number;
+}
+
+type StoredModulesMap = Record<string, StoredModuleEntry>;
+
+function readStoredModules(): StoredModulesMap {
+  try {
+    if (fs.existsSync(DATA_STORE_PATH)) {
+      const raw = fs.readFileSync(DATA_STORE_PATH, 'utf-8');
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return parsed as StoredModulesMap;
+      }
+    }
+  } catch (err) {
+    console.warn('Gagal membaca curriculum-data.json:', err);
+  }
+  return {};
+}
+
+function writeStoredModules(data: StoredModulesMap): void {
+  try {
+    fs.writeFileSync(DATA_STORE_PATH, JSON.stringify(data, null, 2), 'utf-8');
+  } catch (err) {
+    console.warn('Gagal menyimpan curriculum-data.json:', err);
+  }
+}
 
 interface ParsedDriveFile {
   id: string;
@@ -158,6 +201,55 @@ function parseEmbeddedFolderHtml(html: string): ParsedDriveFile[] {
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
+
+  app.use(express.json({ limit: '5mb' }));
+
+  app.get('/api/curriculum-modules/:moduleId', (req, res) => {
+    const { moduleId } = req.params;
+    if (!VALID_MODULE_IDS.has(moduleId)) {
+      res.status(400).json({ error: 'Module ID tidak valid.' });
+      return;
+    }
+    const allModules = readStoredModules();
+    const entry = allModules[moduleId];
+    if (!entry) {
+      res.json({ exists: false });
+      return;
+    }
+    res.json({
+      exists: true,
+      moduleId: entry.moduleId,
+      items: Array.isArray(entry.items) ? entry.items : [],
+      sourceLabel: entry.sourceLabel || 'Database Server Kurikulum',
+      updatedAt: entry.updatedAt || Date.now(),
+    });
+  });
+
+  app.post('/api/curriculum-modules/:moduleId', (req, res) => {
+    const { moduleId } = req.params;
+    if (!VALID_MODULE_IDS.has(moduleId)) {
+      res.status(400).json({ error: 'Module ID tidak valid.' });
+      return;
+    }
+    const { items, sourceLabel } = req.body || {};
+    if (!Array.isArray(items)) {
+      res.status(400).json({ error: 'Format items harus berupa array.' });
+      return;
+    }
+    const allModules = readStoredModules();
+    const entry: StoredModuleEntry = {
+      moduleId,
+      items: items.slice(0, 500),
+      sourceLabel:
+        typeof sourceLabel === 'string' && sourceLabel.trim().length > 0
+          ? sourceLabel.trim().slice(0, 256)
+          : 'Edit Manual Admin Kurikulum',
+      updatedAt: Date.now(),
+    };
+    allModules[moduleId] = entry;
+    writeStoredModules(allModules);
+    res.json({ ok: true, updatedAt: entry.updatedAt });
+  });
 
   app.get('/api/drive-folder', async (req, res) => {
     const rawTarget =

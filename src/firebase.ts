@@ -162,9 +162,57 @@ export interface CurriculumModuleDoc<T> {
   updatedAt?: unknown;
 }
 
+const LOCAL_UPDATED_PREFIX = 'smkn6_module_updated_v1_';
+
 export async function fetchCurriculumModule<T>(
   moduleId: CurriculumModuleId
 ): Promise<{ items: T[]; sourceLabel: string } | null> {
+  // 1. Try server-side persistent JSON store first (/api/curriculum-modules/:moduleId)
+  try {
+    const res = await fetch(
+      `/api/curriculum-modules/${encodeURIComponent(moduleId)}`
+    );
+    if (res.ok) {
+      const payload = (await res.json()) as {
+        exists?: boolean;
+        items?: T[];
+        sourceLabel?: string;
+        updatedAt?: number;
+      };
+      if (payload.exists && Array.isArray(payload.items)) {
+        const localUpdatedRaw = localStorage.getItem(
+          `${LOCAL_UPDATED_PREFIX}${moduleId}`
+        );
+        const localUpdatedAt = localUpdatedRaw ? Number(localUpdatedRaw) : 0;
+        const serverUpdatedAt = payload.updatedAt || 0;
+        // If local browser has a newer manual edit than server, keep local and sync to server
+        if (localUpdatedAt > serverUpdatedAt) {
+          return null;
+        }
+        return {
+          items: payload.items,
+          sourceLabel:
+            typeof payload.sourceLabel === 'string' &&
+            payload.sourceLabel.length > 0
+              ? payload.sourceLabel
+              : 'Database Kurikulum',
+        };
+      }
+    }
+  } catch {
+    // Fall through to local/Firestore check if server route is unreachable
+  }
+
+  // 2. If this browser already has local admin modifications, do NOT overwrite with older initial Firestore seed data
+  try {
+    if (localStorage.getItem(`${LOCAL_UPDATED_PREFIX}${moduleId}`)) {
+      return null;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+
+  // 3. Fallback to Firestore document read
   const path = `curriculum_modules/${moduleId}`;
   try {
     const snap = await getDoc(doc(db, 'curriculum_modules', moduleId));
@@ -192,22 +240,64 @@ export async function saveCurriculumModule<T>(
   items: T[],
   sourceLabel: string
 ): Promise<void> {
-  const currentUser = auth.currentUser;
-  if (!currentUser) {
-    return;
-  }
-
   // Defensive Payload Constraints enforcing firebase-blueprint.json bounds
   const safeModuleId = moduleId.slice(0, MAX_MODULE_ID_LEN);
   if (!ID_REGEX.test(safeModuleId)) {
     throw new Error('Invalid moduleId format');
   }
-  const safeSourceLabel = (sourceLabel || 'Database Firestore')
-    .trim()
-    .slice(0, MAX_SOURCE_LABEL_LEN) || 'Database Firestore';
+  const safeSourceLabel =
+    (sourceLabel || 'Database Firestore')
+      .trim()
+      .slice(0, MAX_SOURCE_LABEL_LEN) || 'Database Firestore';
   const safeItems = items.slice(0, MAX_ITEMS_COUNT).map((item) => {
     return JSON.parse(JSON.stringify(item));
   });
+
+  // 1. Record local modification timestamp so stale initial seed never overwrites admin deletions/edits
+  try {
+    localStorage.setItem(
+      `${LOCAL_UPDATED_PREFIX}${safeModuleId}`,
+      String(Date.now())
+    );
+  } catch {
+    // Ignore localStorage quota errors
+  }
+
+  // 2. Persist to server-side storage (/api/curriculum-modules/:moduleId) so all visitors see the update
+  try {
+    const res = await fetch(
+      `/api/curriculum-modules/${encodeURIComponent(safeModuleId)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: safeItems,
+          sourceLabel: safeSourceLabel,
+        }),
+      }
+    );
+    if (res.ok) {
+      const data = (await res.json()) as { updatedAt?: number };
+      if (data.updatedAt) {
+        try {
+          localStorage.setItem(
+            `${LOCAL_UPDATED_PREFIX}${safeModuleId}`,
+            String(data.updatedAt)
+          );
+        } catch {
+          // Ignore
+        }
+      }
+    }
+  } catch (err) {
+    console.warn(`Gagal menyimpan modul ${safeModuleId} ke server:`, err);
+  }
+
+  // 3. Also persist to Firestore if authenticated with Firebase Auth
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    return;
+  }
 
   const path = `curriculum_modules/${safeModuleId}`;
   const docRef = doc(db, 'curriculum_modules', safeModuleId);

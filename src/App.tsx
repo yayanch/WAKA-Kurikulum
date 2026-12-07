@@ -94,7 +94,7 @@ import {
 function loadFromStorage<T>(
   key: string,
   fallback: T,
-  allowEmptyArray = false
+  allowEmptyArray = true
 ): T {
   try {
     const raw = localStorage.getItem(key);
@@ -349,50 +349,42 @@ export default function App() {
     };
   }, []);
 
-  // Helper wrappers that update state and persist to Firestore when authenticated
+  // Helper wrappers that update state and persist to server & Firestore
   const updateKalenderData = (
     newItems: KalenderItem[],
     newSourceLabel: string
   ) => {
     setKalenderAkademikData(newItems);
     setKalenderSourceLabel(newSourceLabel);
-    if (auth.currentUser) {
-      saveCurriculumModule('kalender', newItems, newSourceLabel).catch((err) =>
-        console.warn('Gagal menyimpan kalender ke Firestore:', err)
-      );
-    }
+    saveCurriculumModule('kalender', newItems, newSourceLabel).catch((err) =>
+      console.warn('Gagal menyimpan kalender:', err)
+    );
   };
 
   const updateJadwalData = (newItems: JadwalItem[], newSourceLabel: string) => {
     setJadwalPelajaranData(newItems);
     setJadwalSourceLabel(newSourceLabel);
-    if (auth.currentUser) {
-      saveCurriculumModule('jadwal', newItems, newSourceLabel).catch((err) =>
-        console.warn('Gagal menyimpan jadwal ke Firestore:', err)
-      );
-    }
+    saveCurriculumModule('jadwal', newItems, newSourceLabel).catch((err) =>
+      console.warn('Gagal menyimpan jadwal:', err)
+    );
   };
 
   const updateStaffData = (newItems: StaffItem[], newSourceLabel: string) => {
     setStaffPengajarData(newItems);
     setStaffSourceLabel(newSourceLabel);
-    if (auth.currentUser) {
-      saveCurriculumModule('staff', newItems, newSourceLabel).catch((err) =>
-        console.warn('Gagal menyimpan staff ke Firestore:', err)
-      );
-    }
+    saveCurriculumModule('staff', newItems, newSourceLabel).catch((err) =>
+      console.warn('Gagal menyimpan staff:', err)
+    );
   };
 
   const updateDokumenData = (
     newItems: DokumenItem[],
-    sourceLabel = 'Database Firestore Kurikulum'
+    sourceLabel = 'Database Kurikulum'
   ) => {
     setDokumenKurikulumData(newItems);
-    if (auth.currentUser) {
-      saveCurriculumModule('dokumen', newItems, sourceLabel).catch((err) =>
-        console.warn('Gagal menyimpan dokumen ke Firestore:', err)
-      );
-    }
+    saveCurriculumModule('dokumen', newItems, sourceLabel).catch((err) =>
+      console.warn('Gagal menyimpan dokumen:', err)
+    );
   };
 
   const updateWaliKelasData = (
@@ -401,23 +393,19 @@ export default function App() {
   ) => {
     setWaliKelasData(newItems);
     setWaliKelasSourceLabel(newSourceLabel);
-    if (auth.currentUser) {
-      saveCurriculumModule('walikelas', newItems, newSourceLabel).catch((err) =>
-        console.warn('Gagal menyimpan wali kelas ke Firestore:', err)
-      );
-    }
+    saveCurriculumModule('walikelas', newItems, newSourceLabel).catch((err) =>
+      console.warn('Gagal menyimpan wali kelas:', err)
+    );
   };
 
   const updateDriveData = (
     newItems: DriveFolderItem[],
-    sourceLabel = 'Database Firestore Kurikulum'
+    sourceLabel = 'Database Kurikulum'
   ) => {
     setDriveFolders(newItems);
-    if (auth.currentUser) {
-      saveCurriculumModule('drive', newItems, sourceLabel).catch((err) =>
-        console.warn('Gagal menyimpan drive folders ke Firestore:', err)
-      );
-    }
+    saveCurriculumModule('drive', newItems, sourceLabel).catch((err) =>
+      console.warn('Gagal menyimpan drive folders:', err)
+    );
   };
 
   // Persist datasets
