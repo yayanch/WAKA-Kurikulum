@@ -112,8 +112,62 @@ function loadFromStorage<T>(
   return JSON.parse(JSON.stringify(fallback));
 }
 
+const TAB_PATHS: Record<TabId, string> = {
+  beranda: '/',
+  kalender: '/kalender-akademik',
+  jadwal: '/jadwal-pelajaran',
+  staff: '/staff-pengajar',
+  nilai: '/hasil-ujian',
+  dokumen: '/dokumen-kurikulum',
+  walikelas: '/wali-kelas',
+};
+
+function resolveTabFromUrl(): TabId {
+  if (typeof window === 'undefined') return 'beranda';
+  const rawPath = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  const rawHash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+  const candidate = rawPath && rawPath !== '/' ? rawPath.slice(1) : rawHash;
+
+  switch (candidate) {
+    case 'kalender-akademik':
+    case 'kalender':
+      return 'kalender';
+    case 'jadwal-pelajaran':
+    case 'jadwal':
+      return 'jadwal';
+    case 'staff-pengajar':
+    case 'staff':
+      return 'staff';
+    case 'hasil-ujian':
+    case 'nilai':
+      return 'nilai';
+    case 'dokumen-kurikulum':
+    case 'dokumen':
+      return 'dokumen';
+    case 'wali-kelas':
+    case 'walikelas':
+      return 'walikelas';
+    case 'beranda':
+    default:
+      return 'beranda';
+  }
+}
+
+function resolveFolderIdFromUrl(): number | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const rawFolder = params.get('folder');
+  if (rawFolder) {
+    const parsed = Number(rawFolder);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return null;
+}
+
 export default function App() {
-  const [currentActiveTab, setCurrentActiveTab] = useState<TabId>('beranda');
+  const [currentActiveTab, setCurrentActiveTab] = useState<TabId>(() =>
+    resolveTabFromUrl()
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isDark, setIsDark] = useState<boolean>(false);
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(() => {
@@ -187,7 +241,7 @@ export default function App() {
   const [filterDriveJenis, setFilterDriveJenis] = useState('ALL');
   const [activeInlineFolderId, setActiveInlineFolderId] = useState<
     number | null
-  >(null);
+  >(() => resolveFolderIdFromUrl());
 
   // Modals State
   const [adminLoginModalOpen, setAdminLoginModalOpen] = useState(false);
@@ -482,11 +536,40 @@ export default function App() {
     }
   }, [driveFolders]);
 
+  useEffect(() => {
+    const handleLocationChange = () => {
+      setCurrentActiveTab(resolveTabFromUrl());
+      setActiveInlineFolderId(resolveFolderIdFromUrl());
+    };
+    window.addEventListener('popstate', handleLocationChange);
+    window.addEventListener('hashchange', handleLocationChange);
+    return () => {
+      window.removeEventListener('popstate', handleLocationChange);
+      window.removeEventListener('hashchange', handleLocationChange);
+    };
+  }, []);
+
   const switchTab = (tabId: TabId) => {
     setCurrentActiveTab(tabId);
     setMobileMenuOpen(false);
     if (tabId === 'nilai') {
       setActiveInlineFolderId(null);
+    }
+    const targetPath = TAB_PATHS[tabId] || '/';
+    if (window.location.pathname + window.location.search !== targetPath) {
+      window.history.pushState({ tabId }, '', targetPath);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openInlineFolder = (folderId: number | null) => {
+    setActiveInlineFolderId(folderId);
+    const targetUrl =
+      folderId !== null
+        ? `${TAB_PATHS.nilai}?folder=${folderId}`
+        : TAB_PATHS.nilai;
+    if (window.location.pathname + window.location.search !== targetUrl) {
+      window.history.pushState({ tabId: 'nilai', folderId }, '', targetUrl);
     }
   };
 
@@ -894,11 +977,10 @@ export default function App() {
           <div className="flex items-center justify-between h-16 sm:h-20 gap-3">
             {/* Brand Identity (Klik untuk kembali ke Beranda) */}
             <a
-              href="#beranda"
+              href={TAB_PATHS.beranda}
               onClick={(event) => {
                 event.preventDefault();
                 switchTab('beranda');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               title="Kembali ke Beranda"
               className="flex items-center gap-3 min-w-0 cursor-pointer group focus:outline-none"
@@ -997,11 +1079,14 @@ export default function App() {
               const Icon = item.icon;
               const isTarget = currentActiveTab === item.id;
               return (
-                <button
+                <a
                   key={item.id}
-                  type="button"
+                  href={TAB_PATHS[item.id]}
                   data-tab={item.id}
-                  onClick={() => switchTab(item.id)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    switchTab(item.id);
+                  }}
                   className={`nav-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs transition-all ${
                     isTarget
                       ? 'nav-active text-white font-semibold'
@@ -1010,7 +1095,7 @@ export default function App() {
                 >
                   <Icon className="w-4 h-4" />
                   {item.label}
-                </button>
+                </a>
               );
             })}
           </nav>
@@ -1026,11 +1111,14 @@ export default function App() {
               const Icon = item.icon;
               const isTarget = currentActiveTab === item.id;
               return (
-                <button
+                <a
                   key={item.id}
-                  type="button"
+                  href={TAB_PATHS[item.id]}
                   data-tab={item.id}
-                  onClick={() => switchTab(item.id)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    switchTab(item.id);
+                  }}
                   className={`nav-btn w-full text-left inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs ${
                     isTarget
                       ? 'nav-active text-white font-semibold'
@@ -1038,7 +1126,7 @@ export default function App() {
                   }`}
                 >
                   <Icon className="w-4 h-4" /> {item.label}
-                </button>
+                </a>
               );
             })}
           </nav>
@@ -1119,8 +1207,12 @@ export default function App() {
 
           {/* Grid Menu Utama Beranda */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            <div
-              onClick={() => switchTab('kalender')}
+            <a
+              href={TAB_PATHS.kalender}
+              onClick={(e) => {
+                e.preventDefault();
+                switchTab('kalender');
+              }}
               className="cursor-pointer glass-card rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5"
             >
               <div className="space-y-4">
@@ -1150,10 +1242,14 @@ export default function App() {
                 <span>Buka Kalender Akademik</span>
                 <ArrowRight className="w-4 h-4" />
               </div>
-            </div>
+            </a>
 
-            <div
-              onClick={() => switchTab('jadwal')}
+            <a
+              href={TAB_PATHS.jadwal}
+              onClick={(e) => {
+                e.preventDefault();
+                switchTab('jadwal');
+              }}
               className="cursor-pointer glass-card rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5"
             >
               <div className="space-y-4">
@@ -1180,10 +1276,14 @@ export default function App() {
                 <span>Lihat Jadwal Pelajaran</span>
                 <ArrowRight className="w-4 h-4" />
               </div>
-            </div>
+            </a>
 
-            <div
-              onClick={() => switchTab('staff')}
+            <a
+              href={TAB_PATHS.staff}
+              onClick={(e) => {
+                e.preventDefault();
+                switchTab('staff');
+              }}
               className="cursor-pointer glass-card rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5"
             >
               <div className="space-y-4">
@@ -1213,10 +1313,14 @@ export default function App() {
                 <span>Buka Direktori Staff Pengajar</span>
                 <ArrowRight className="w-4 h-4" />
               </div>
-            </div>
+            </a>
 
-            <div
-              onClick={() => switchTab('nilai')}
+            <a
+              href={TAB_PATHS.nilai}
+              onClick={(e) => {
+                e.preventDefault();
+                switchTab('nilai');
+              }}
               className="cursor-pointer rounded-2xl p-6 bg-gradient-to-br from-[#1E40AF] to-[#2563EB] text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5"
             >
               <div className="space-y-4">
@@ -1251,10 +1355,14 @@ export default function App() {
                 <span>Buka Direktori Hasil Ujian</span>
                 <ArrowRight className="w-4 h-4" />
               </div>
-            </div>
+            </a>
 
-            <div
-              onClick={() => switchTab('dokumen')}
+            <a
+              href={TAB_PATHS.dokumen}
+              onClick={(e) => {
+                e.preventDefault();
+                switchTab('dokumen');
+              }}
               className="cursor-pointer glass-card rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5"
             >
               <div className="space-y-4">
@@ -1284,10 +1392,14 @@ export default function App() {
                 <span>Buka Dokumen Kurikulum</span>
                 <ArrowRight className="w-4 h-4" />
               </div>
-            </div>
+            </a>
 
-            <div
-              onClick={() => switchTab('walikelas')}
+            <a
+              href={TAB_PATHS.walikelas}
+              onClick={(e) => {
+                e.preventDefault();
+                switchTab('walikelas');
+              }}
               className="cursor-pointer glass-card rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5"
             >
               <div className="space-y-4">
@@ -1317,7 +1429,7 @@ export default function App() {
                 <span>Lihat Daftar Wali Kelas</span>
                 <ArrowRight className="w-4 h-4" />
               </div>
-            </div>
+            </a>
           </div>
         </section>
 
@@ -2730,9 +2842,7 @@ export default function App() {
                               return (
                                 <tr
                                   key={folder.id}
-                                  onClick={() =>
-                                    setActiveInlineFolderId(folder.id)
-                                  }
+                                  onClick={() => openInlineFolder(folder.id)}
                                   className="cursor-pointer hover:bg-sky-50/70 dark:hover:bg-slate-800/70 transition-colors"
                                 >
                                   <td className="py-3.5 px-4">
@@ -2772,7 +2882,7 @@ export default function App() {
                                         type="button"
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          setActiveInlineFolderId(folder.id);
+                                          openInlineFolder(folder.id);
                                         }}
                                         title="Buka Isi Folder"
                                         className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition-colors"
@@ -2841,7 +2951,7 @@ export default function App() {
                           return (
                             <div
                               key={folder.id}
-                              onClick={() => setActiveInlineFolderId(folder.id)}
+                              onClick={() => openInlineFolder(folder.id)}
                               className="cursor-pointer p-4 rounded-2xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 shadow-sm space-y-3"
                             >
                               <div className="flex items-start justify-between gap-3">
@@ -2877,7 +2987,7 @@ export default function App() {
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      setActiveInlineFolderId(folder.id);
+                                      openInlineFolder(folder.id);
                                     }}
                                     title="Buka Isi Folder"
                                     className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm"
@@ -2943,7 +3053,7 @@ export default function App() {
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <button
                       type="button"
-                      onClick={() => setActiveInlineFolderId(null)}
+                      onClick={() => openInlineFolder(null)}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-navy-900 dark:text-white border border-slate-300 dark:border-slate-600 text-xs font-bold shadow-sm transition-colors"
                     >
                       <ArrowLeft className="w-4 h-4" />
