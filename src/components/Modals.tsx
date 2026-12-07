@@ -11,7 +11,10 @@ import {
 } from '../data/defaultData';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { getDriveAccessToken, signInWithGoogleAndGetToken } from '../firebase';
-import { fetchDriveFolderFiles } from '../utils/googleDrive';
+import {
+  fetchDriveFolderFiles,
+  fetchPublicDriveFolderFiles,
+} from '../utils/googleDrive';
 
 interface AdminLoginModalProps {
   isOpen: boolean;
@@ -1219,12 +1222,15 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
     setDriveSyncMsg(null);
     setIsFetchingDrive(true);
     try {
-      let token = getDriveAccessToken();
-      if (!token) {
-        const res = await signInWithGoogleAndGetToken();
-        token = res.accessToken;
+      let files = await fetchPublicDriveFolderFiles(trimmedUrl);
+      if (!files || files.length === 0) {
+        let token = getDriveAccessToken();
+        if (!token) {
+          const res = await signInWithGoogleAndGetToken();
+          token = res.accessToken;
+        }
+        files = await fetchDriveFolderFiles(trimmedUrl, token);
       }
-      const files = await fetchDriveFolderFiles(trimmedUrl, token);
       setFetchedFiles(files);
       setFilesText(files.map((f) => f.name).join('\n'));
       setDriveSyncMsg(
@@ -1243,7 +1249,7 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedUrl = url.trim().slice(0, 512);
     if (
@@ -1254,8 +1260,28 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
       return;
     }
 
-    const parsedFiles: DriveFileItem[] = fetchedFiles
-      ? fetchedFiles.slice(0, 100)
+    let autoFetchedFiles = fetchedFiles;
+    if (!autoFetchedFiles && !filesText.trim()) {
+      try {
+        setIsFetchingDrive(true);
+        const publicFiles = await fetchPublicDriveFolderFiles(trimmedUrl);
+        if (publicFiles && publicFiles.length > 0) {
+          autoFetchedFiles = publicFiles;
+        } else {
+          const token = getDriveAccessToken();
+          if (token) {
+            autoFetchedFiles = await fetchDriveFolderFiles(trimmedUrl, token);
+          }
+        }
+      } catch {
+        // Keep empty array if folder cannot be read
+      } finally {
+        setIsFetchingDrive(false);
+      }
+    }
+
+    const parsedFiles: DriveFileItem[] = autoFetchedFiles
+      ? autoFetchedFiles.slice(0, 100)
       : filesText
           .split('\n')
           .map((line) => line.trim().slice(0, 128))

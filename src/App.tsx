@@ -76,7 +76,6 @@ import {
   WaliKelasModal,
   DriveFolderModal,
 } from './components/Modals';
-import { GoogleSignInButton } from './components/GoogleSignInButton';
 import {
   auth,
   onAuthStateChanged,
@@ -88,6 +87,9 @@ import {
 } from './firebase';
 import {
   fetchDriveFolderFiles,
+  fetchPublicDriveFolderFiles,
+  extractDriveFolderId,
+  getDirectDownloadUrl,
   DriveAuthExpiredError,
 } from './utils/googleDrive';
 
@@ -224,7 +226,6 @@ export default function App() {
     Record<number, DriveFileItem[]>
   >({});
   const [isLoadingDriveFiles, setIsLoadingDriveFiles] = useState(false);
-  const [isConnectingDrive, setIsConnectingDrive] = useState(false);
   const [driveFetchError, setDriveFetchError] = useState<string | null>(null);
 
   // Toast State
@@ -745,27 +746,62 @@ export default function App() {
       : activeInlineFolder.files || []
     : [];
 
+  const activeInlineFolderIdExtracted = activeInlineFolder
+    ? extractDriveFolderId(activeInlineFolder.url)
+    : null;
+
   const isActiveFolderLiveSynced = activeInlineFolder
     ? liveDriveFilesMap[activeInlineFolder.id] !== undefined
     : false;
 
   const loadFolderFilesFromDrive = async (
     folder: DriveFolderItem,
-    token: string
+    token: string | null
   ) => {
+    const folderId = extractDriveFolderId(folder.url);
+    if (!folderId || folderId.startsWith('1SMKN6Garut_')) {
+      setDriveFetchError(null);
+      return;
+    }
+
     setIsLoadingDriveFiles(true);
     setDriveFetchError(null);
     try {
-      const files = await fetchDriveFolderFiles(folder.url, token);
-      setLiveDriveFilesMap((prev) => ({
-        ...prev,
-        [folder.id]: files,
-      }));
-    } catch (err) {
-      if (err instanceof DriveAuthExpiredError) {
-        setDriveAccessToken(null);
-        setDriveFetchError(err.message);
+      let files: DriveFileItem[] | null = null;
+
+      if (token) {
+        try {
+          files = await fetchDriveFolderFiles(folder.url, token);
+        } catch (err) {
+          if (err instanceof DriveAuthExpiredError) {
+            setDriveAccessToken(null);
+          }
+          files = await fetchPublicDriveFolderFiles(folder.url);
+        }
       } else {
+        files = await fetchPublicDriveFolderFiles(folder.url);
+      }
+
+      if (files !== null) {
+        setLiveDriveFilesMap((prev) => ({
+          ...prev,
+          [folder.id]: files,
+        }));
+        const prevJson = JSON.stringify(folder.files || []);
+        const nextJson = JSON.stringify(files);
+        if (prevJson !== nextJson) {
+          const updatedFolders = driveFolders.map((f) =>
+            f.id === folder.id ? { ...f, files } : f
+          );
+          if (isAdminLoggedIn && auth.currentUser) {
+            updateDriveData(updatedFolders, 'Sinkronisasi Google Drive');
+          } else {
+            setDriveFolders(updatedFolders);
+          }
+        }
+      }
+    } catch (err) {
+      if (isAdminLoggedIn) {
         setDriveFetchError(
           err instanceof Error
             ? err.message
@@ -777,43 +813,64 @@ export default function App() {
     }
   };
 
-  const handleConnectGoogleDrive = async () => {
-    setIsConnectingDrive(true);
-    setDriveFetchError(null);
-    try {
-      const { user, accessToken } = await signInWithGoogleAndGetToken();
-      setDriveAccessToken(accessToken);
-      if (user.email === 'ya2n.cahyana@gmail.com') {
-        setIsAdminLoggedIn(true);
-        localStorage.setItem(STORAGE_KEYS.ADMIN, 'true');
-      }
-      showToast('Terhubung ke Google Drive.');
-      if (activeInlineFolder) {
-        await loadFolderFilesFromDrive(activeInlineFolder, accessToken);
-      }
-    } catch (err) {
-      setDriveFetchError(
-        err instanceof Error
-          ? err.message
-          : 'Gagal menghubungkan akun Google Drive.'
-      );
-    } finally {
-      setIsConnectingDrive(false);
-    }
-  };
-
   useEffect(() => {
     if (!activeInlineFolder) {
       setDriveFetchError(null);
       return;
     }
-    if (driveAccessToken) {
-      loadFolderFilesFromDrive(activeInlineFolder, driveAccessToken);
-    } else {
-      setDriveFetchError(null);
-    }
+    loadFolderFilesFromDrive(activeInlineFolder, driveAccessToken);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeInlineFolder?.id, driveAccessToken]);
+
+  // Background public sync for any Google Drive folder that has an empty file list
+  useEffect(() => {
+    let cancelled = false;
+    const foldersToSync = driveFolders.filter((folder) => {
+      const fid = extractDriveFolderId(folder.url);
+      return (
+        fid &&
+        !fid.startsWith('1SMKN6Garut_') &&
+        liveDriveFilesMap[folder.id] === undefined &&
+        (folder.files || []).length === 0
+      );
+    });
+
+    if (foldersToSync.length === 0) return;
+
+    (async () => {
+      const updates: Record<number, DriveFileItem[]> = {};
+      await Promise.all(
+        foldersToSync.map(async (folder) => {
+          const publicFiles = await fetchPublicDriveFolderFiles(folder.url);
+          if (publicFiles !== null) {
+            updates[folder.id] = publicFiles;
+          }
+        })
+      );
+
+      if (cancelled || Object.keys(updates).length === 0) return;
+
+      setLiveDriveFilesMap((prev) => ({ ...prev, ...updates }));
+      setDriveFolders((prev) => {
+        const next = prev.map((f) =>
+          updates[f.id] ? { ...f, files: updates[f.id] } : f
+        );
+        if (auth.currentUser) {
+          saveCurriculumModule(
+            'drive',
+            next,
+            'Sinkronisasi Google Drive'
+          ).catch(() => {});
+        }
+        return next;
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driveFolders]);
 
   const pendingDeleteFolder =
     pendingDeleteId !== null
@@ -2675,7 +2732,11 @@ export default function App() {
                           </thead>
                           <tbody className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/70 dark:bg-slate-900/50">
                             {filteredDriveFolders.map((folder) => {
-                              const fileCount = (folder.files || []).length;
+                              const fileCount = (
+                                liveDriveFilesMap[folder.id] ??
+                                folder.files ??
+                                []
+                              ).length;
                               return (
                                 <tr
                                   key={folder.id}
@@ -2782,7 +2843,11 @@ export default function App() {
                       {/* Mobile Cards */}
                       <div className="md:hidden space-y-3">
                         {filteredDriveFolders.map((folder) => {
-                          const fileCount = (folder.files || []).length;
+                          const fileCount = (
+                            liveDriveFilesMap[folder.id] ??
+                            folder.files ??
+                            []
+                          ).length;
                           return (
                             <div
                               key={folder.id}
@@ -2902,26 +2967,25 @@ export default function App() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                    {driveAccessToken && (
-                      <button
-                        type="button"
-                        disabled={isLoadingDriveFiles}
-                        onClick={() =>
-                          loadFolderFilesFromDrive(
-                            activeInlineFolder,
-                            driveAccessToken
-                          )
-                        }
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-slate-600 text-xs font-bold shadow-sm transition-colors disabled:opacity-60"
-                      >
-                        <RefreshCw
-                          className={`w-3.5 h-3.5 ${
-                            isLoadingDriveFiles ? 'animate-spin' : ''
-                          }`}
-                        />
-                        Muat Ulang Drive
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      disabled={isLoadingDriveFiles}
+                      onClick={async () => {
+                        await loadFolderFilesFromDrive(
+                          activeInlineFolder,
+                          driveAccessToken
+                        );
+                        showToast('Daftar file diperbarui dari Google Drive.');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-slate-600 text-xs font-bold shadow-sm transition-colors disabled:opacity-60"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${
+                          isLoadingDriveFiles ? 'animate-spin' : ''
+                        }`}
+                      />
+                      Muat Ulang Drive
+                    </button>
                     <a
                       href={activeInlineFolder.url}
                       target="_blank"
@@ -2934,28 +2998,7 @@ export default function App() {
                   </div>
                 </div>
 
-                {!driveAccessToken && (
-                  <div className="p-4 rounded-2xl bg-sky-50/90 dark:bg-slate-900/80 border border-sky-200 dark:border-sky-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-0.5">
-                      <p className="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">
-                        Hubungkan Google Drive untuk Memuat Daftar File Asli
-                      </p>
-                      <p className="text-xs text-slate-600 dark:text-slate-300">
-                        Masuk dengan akun Google agar daftar file di dalam
-                        folder ini diambil secara langsung dari Google Drive.
-                      </p>
-                    </div>
-                    <GoogleSignInButton
-                      onClick={handleConnectGoogleDrive}
-                      disabled={isConnectingDrive}
-                      label="Sign in with Google"
-                      loadingLabel="Menghubungkan..."
-                      className="shrink-0"
-                    />
-                  </div>
-                )}
-
-                {driveFetchError && (
+                {driveFetchError && isAdminLoggedIn && (
                   <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-200">
                     <div className="flex items-start gap-2.5">
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
@@ -2967,28 +3010,18 @@ export default function App() {
                         <p className="mt-0.5">{driveFetchError}</p>
                       </div>
                     </div>
-                    {driveAccessToken ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          loadFolderFilesFromDrive(
-                            activeInlineFolder,
-                            driveAccessToken
-                          )
-                        }
-                        className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold shrink-0 self-start sm:self-auto"
-                      >
-                        Coba Lagi
-                      </button>
-                    ) : (
-                      <GoogleSignInButton
-                        onClick={handleConnectGoogleDrive}
-                        disabled={isConnectingDrive}
-                        label="Sign in with Google"
-                        loadingLabel="Menghubungkan..."
-                        className="shrink-0"
-                      />
-                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        loadFolderFilesFromDrive(
+                          activeInlineFolder,
+                          driveAccessToken
+                        )
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold shrink-0 self-start sm:self-auto"
+                    >
+                      Coba Lagi
+                    </button>
                   </div>
                 )}
 
@@ -3000,11 +3033,23 @@ export default function App() {
                     </p>
                   </div>
                 ) : activeInlineFolderFiles.length === 0 ? (
-                  <div className="py-10 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-xs sm:text-sm text-slate-500">
-                    {isActiveFolderLiveSynced
-                      ? 'Folder Google Drive ini masih kosong atau belum ada file di dalamnya.'
-                      : 'Belum ada daftar file yang dicantumkan di dalam folder ini.'}
-                  </div>
+                  !isActiveFolderLiveSynced && activeInlineFolderIdExtracted ? (
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white overflow-hidden shadow-sm">
+                      <iframe
+                        src={`https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(
+                          activeInlineFolderIdExtracted
+                        )}#list`}
+                        title={activeInlineFolder.judul}
+                        className="w-full h-[460px] border-0 bg-white"
+                      />
+                    </div>
+                  ) : (
+                    <div className="py-10 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-xs sm:text-sm text-slate-500">
+                      {isActiveFolderLiveSynced
+                        ? 'Folder Google Drive ini masih kosong atau belum ada file di dalamnya.'
+                        : 'Belum ada daftar file yang dicantumkan di dalam folder ini.'}
+                    </div>
+                  )
                 ) : (
                   <>
                     <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
@@ -3020,10 +3065,12 @@ export default function App() {
                         </thead>
                         <tbody className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/70 dark:bg-slate-900/50">
                           {activeInlineFolderFiles.map((file, idx) => {
-                            const fileHref =
-                              file.webContentLink ||
-                              file.webViewLink ||
-                              activeInlineFolder.url;
+                            const viewHref =
+                              file.webViewLink || activeInlineFolder.url;
+                            const downloadHref = getDirectDownloadUrl(
+                              file,
+                              activeInlineFolder.url
+                            );
                             return (
                               <tr
                                 key={file.id || idx}
@@ -3035,7 +3082,14 @@ export default function App() {
                                   ) : (
                                     <FileSpreadsheet className="w-4 h-4 text-sky-600 shrink-0" />
                                   )}
-                                  <span>{file.name}</span>
+                                  <a
+                                    href={viewHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
+                                  >
+                                    {file.name}
+                                  </a>
                                 </td>
                                 <td className="py-3 px-3 text-xs font-semibold">
                                   {file.type || 'Dokumen'}
@@ -3048,23 +3102,21 @@ export default function App() {
                                 </td>
                                 <td className="py-3 px-4 text-right">
                                   <div className="inline-flex items-center justify-end gap-1.5">
-                                    {file.webViewLink && (
-                                      <a
-                                        href={file.webViewLink}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        title="Buka di Google Drive"
-                                        className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm inline-flex items-center justify-center"
-                                      >
-                                        <ExternalLink className="w-4 h-4" />
-                                      </a>
-                                    )}
                                     <a
-                                      href={fileHref}
+                                      href={viewHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      title="Lihat di Google Drive"
+                                      className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm inline-flex items-center justify-center"
+                                    >
+                                      <ExternalLink className="w-4 h-4" />
+                                    </a>
+                                    <a
+                                      href={downloadHref}
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       onClick={() =>
-                                        showToast(`Membuka ${file.name}...`)
+                                        showToast(`Mengunduh ${file.name}...`)
                                       }
                                       title="Download File"
                                       className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm inline-flex items-center justify-center"
@@ -3082,42 +3134,47 @@ export default function App() {
 
                     <div className="md:hidden space-y-2.5">
                       {activeInlineFolderFiles.map((file, idx) => {
-                        const fileHref =
-                          file.webContentLink ||
-                          file.webViewLink ||
-                          activeInlineFolder.url;
+                        const viewHref =
+                          file.webViewLink || activeInlineFolder.url;
+                        const downloadHref = getDirectDownloadUrl(
+                          file,
+                          activeInlineFolder.url
+                        );
                         return (
                           <div
                             key={file.id || idx}
                             className="p-3.5 rounded-xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3"
                           >
                             <div className="min-w-0">
-                              <p className="text-xs font-bold text-navy-900 dark:text-white truncate">
+                              <a
+                                href={viewHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="block text-xs font-bold text-navy-900 dark:text-white truncate hover:text-sky-600 dark:hover:text-sky-400"
+                              >
                                 {file.name}
-                              </p>
+                              </a>
                               <p className="text-[11px] text-slate-500 mt-0.5">
                                 {file.type || 'Dokumen'} • {file.size || '-'} •{' '}
                                 {file.updated || '-'}
                               </p>
                             </div>
                             <div className="inline-flex items-center gap-1.5 shrink-0">
-                              {file.webViewLink && (
-                                <a
-                                  href={file.webViewLink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title="Buka di Google Drive"
-                                  className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white"
-                                >
-                                  <ExternalLink className="w-4 h-4" />
-                                </a>
-                              )}
                               <a
-                                href={fileHref}
+                                href={viewHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Lihat di Google Drive"
+                                className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white"
+                              >
+                                <ExternalLink className="w-4 h-4" />
+                              </a>
+                              <a
+                                href={downloadHref}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={() =>
-                                  showToast(`Membuka ${file.name}...`)
+                                  showToast(`Mengunduh ${file.name}...`)
                                 }
                                 title="Download File"
                                 className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white"
@@ -3166,6 +3223,25 @@ export default function App() {
           showToast(
             'Berhasil masuk dengan Google (Firestore & Google Drive Aktif).'
           );
+          // Sync any Google Drive folders whose file list is empty from Google Drive
+          const syncedFolders = await Promise.all(
+            driveFolders.map(async (folder) => {
+              try {
+                const folderId = extractDriveFolderId(folder.url);
+                if (folderId && !folderId.startsWith('1SMKN6Garut_')) {
+                  const files = await fetchDriveFolderFiles(
+                    folder.url,
+                    accessToken
+                  );
+                  return { ...folder, files };
+                }
+              } catch {
+                // Keep existing folder files if fetch fails
+              }
+              return folder;
+            })
+          );
+          setDriveFolders(syncedFolders);
           // Seed or sync current datasets to Firestore
           await Promise.all([
             saveCurriculumModule(
@@ -3191,7 +3267,7 @@ export default function App() {
             ),
             saveCurriculumModule(
               'drive',
-              driveFolders,
+              syncedFolders,
               'Database Firestore Kurikulum'
             ),
           ]);

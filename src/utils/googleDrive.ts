@@ -2,7 +2,9 @@ import { DriveFileItem } from '../data/defaultData';
 import { clearDriveAccessToken } from '../firebase';
 
 export class DriveAuthExpiredError extends Error {
-  constructor(message = 'Sesi izin Google Drive berakhir. Silakan hubungkan kembali.') {
+  constructor(
+    message = 'Sesi izin Google Drive berakhir. Silakan hubungkan kembali.'
+  ) {
     super(message);
     this.name = 'DriveAuthExpiredError';
   }
@@ -107,8 +109,93 @@ interface GoogleDriveFileRaw {
   webContentLink?: string;
 }
 
+function mapRawDriveFiles(rawFiles: GoogleDriveFileRaw[]): DriveFileItem[] {
+  return rawFiles.map((file) => {
+    const viewLink =
+      file.webViewLink ||
+      (file.mimeType === 'application/vnd.google-apps.folder'
+        ? `https://drive.google.com/drive/folders/${file.id}`
+        : `https://drive.google.com/file/d/${file.id}/view`);
+
+    let downloadLink = file.webContentLink;
+    if (!downloadLink && file.id) {
+      if (file.mimeType === 'application/vnd.google-apps.spreadsheet') {
+        downloadLink = `https://docs.google.com/spreadsheets/d/${file.id}/export?format=xlsx`;
+      } else if (file.mimeType === 'application/vnd.google-apps.document') {
+        downloadLink = `https://docs.google.com/document/d/${file.id}/export?format=pdf`;
+      } else if (file.mimeType === 'application/vnd.google-apps.presentation') {
+        downloadLink = `https://docs.google.com/presentation/d/${file.id}/export?format=pdf`;
+      } else if (file.mimeType !== 'application/vnd.google-apps.folder') {
+        downloadLink = `https://drive.google.com/uc?export=download&id=${file.id}`;
+      }
+    }
+
+    return {
+      id: file.id,
+      name: file.name,
+      type: formatDriveFileType(file.mimeType, file.name),
+      size: formatFileSize(file.size),
+      updated: formatModifiedDate(file.modifiedTime),
+      webViewLink: viewLink,
+      webContentLink: downloadLink || viewLink,
+      mimeType: file.mimeType,
+    };
+  });
+}
+
+export function getDirectDownloadUrl(
+  file: DriveFileItem,
+  fallbackFolderUrl: string
+): string {
+  if (file.webContentLink) return file.webContentLink;
+  if (file.id) {
+    if (file.mimeType === 'application/vnd.google-apps.spreadsheet') {
+      return `https://docs.google.com/spreadsheets/d/${file.id}/export?format=xlsx`;
+    }
+    if (file.mimeType === 'application/vnd.google-apps.document') {
+      return `https://docs.google.com/document/d/${file.id}/export?format=pdf`;
+    }
+    if (file.mimeType === 'application/vnd.google-apps.presentation') {
+      return `https://docs.google.com/presentation/d/${file.id}/export?format=pdf`;
+    }
+    if (file.mimeType !== 'application/vnd.google-apps.folder') {
+      return `https://drive.google.com/uc?export=download&id=${file.id}`;
+    }
+  }
+  return file.webViewLink || fallbackFolderUrl;
+}
+
 /**
- * Fetch live file list from a Google Drive folder using Google Drive API v3.
+ * Fetch live file list from a publicly shared Google Drive folder ("Siapa saja yang memiliki link")
+ * via our server proxy `/api/drive-folder`, requiring NO user login.
+ */
+export async function fetchPublicDriveFolderFiles(
+  folderUrl: string
+): Promise<DriveFileItem[] | null> {
+  const folderId = extractDriveFolderId(folderUrl);
+  if (!folderId || folderId.startsWith('1SMKN6Garut_')) {
+    return null;
+  }
+
+  try {
+    const response = await fetch(
+      `/api/drive-folder?folderId=${encodeURIComponent(folderId)}`
+    );
+    if (!response.ok) {
+      return null;
+    }
+    const data = (await response.json()) as { files?: DriveFileItem[] };
+    if (Array.isArray(data.files)) {
+      return data.files;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch live file list from a Google Drive folder using an OAuth access token.
  */
 export async function fetchDriveFolderFiles(
   folderUrl: string,
@@ -153,21 +240,11 @@ export async function fetchDriveFolderFiles(
       );
     }
     throw new Error(
-      apiMessage || `Gagal membaca folder Google Drive (HTTP ${response.status}).`
+      apiMessage ||
+        `Gagal membaca folder Google Drive (HTTP ${response.status}).`
     );
   }
 
   const data = (await response.json()) as { files?: GoogleDriveFileRaw[] };
-  const rawFiles = data.files || [];
-
-  return rawFiles.map((file) => ({
-    id: file.id,
-    name: file.name,
-    type: formatDriveFileType(file.mimeType, file.name),
-    size: formatFileSize(file.size),
-    updated: formatModifiedDate(file.modifiedTime),
-    webViewLink: file.webViewLink,
-    webContentLink: file.webContentLink,
-    mimeType: file.mimeType,
-  }));
+  return mapRawDriveFiles(data.files || []);
 }
