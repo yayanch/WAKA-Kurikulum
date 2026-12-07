@@ -36,7 +36,7 @@ import {
   RefreshCw,
   ExternalLink,
   AlertCircle,
-  Image as ImageIcon,
+  Palette,
 } from 'lucide-react';
 import {
   TabId,
@@ -76,6 +76,7 @@ import {
   WaliKelasModal,
   DriveFolderModal,
   LogoSettingsModal,
+  HeaderGradientColors,
 } from './components/Modals';
 import {
   auth,
@@ -117,6 +118,12 @@ function loadFromStorage<T>(
 const DEFAULT_LOGO_URL =
   '/assets/aistudio/SMK_Negeri_6_Garut_Emblem_9a571a06.png';
 const LOGO_STORAGE_KEY = 'smkn6_kurikulum_logo_v1';
+const HEADER_GRADIENT_STORAGE_KEY = 'smkn6_kurikulum_header_grad_v1';
+const DEFAULT_HEADER_GRADIENT: HeaderGradientColors = {
+  from: '#1E3A8A',
+  via: '#2563EB',
+  to: '#1D4ED8',
+};
 
 const TAB_PATHS: Record<TabId, string> = {
   beranda: '/',
@@ -259,6 +266,26 @@ export default function App() {
       return DEFAULT_LOGO_URL;
     }
   });
+  const [headerGradient, setHeaderGradient] = useState<HeaderGradientColors>(
+    () => {
+      try {
+        const raw = localStorage.getItem(HEADER_GRADIENT_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<HeaderGradientColors>;
+          if (parsed.from && parsed.via && parsed.to) {
+            return {
+              from: parsed.from,
+              via: parsed.via,
+              to: parsed.to,
+            };
+          }
+        }
+      } catch {
+        // Ignore parse error
+      }
+      return DEFAULT_HEADER_GRADIENT;
+    }
+  );
 
   const [kalenderModalOpen, setKalenderModalOpen] = useState(false);
   const [kalenderEditIndex, setKalenderEditIndex] = useState<number | null>(
@@ -382,7 +409,12 @@ export default function App() {
           fetchCurriculumModule<DokumenItem>('dokumen'),
           fetchCurriculumModule<WaliKelasItem>('walikelas'),
           fetchCurriculumModule<DriveFolderItem>('drive'),
-          fetchCurriculumModule<{ logoUrl?: string }>('settings'),
+          fetchCurriculumModule<{
+            logoUrl?: string;
+            headerFrom?: string;
+            headerVia?: string;
+            headerTo?: string;
+          }>('settings'),
         ]);
 
         if (!isMounted) return;
@@ -409,8 +441,18 @@ export default function App() {
         if (driveDoc) {
           setDriveFolders(driveDoc.items);
         }
-        if (settingsDoc && settingsDoc.items[0]?.logoUrl) {
-          setLogoUrl(settingsDoc.items[0].logoUrl);
+        if (settingsDoc && settingsDoc.items[0]) {
+          const s = settingsDoc.items[0];
+          if (s.logoUrl) {
+            setLogoUrl(s.logoUrl);
+          }
+          if (s.headerFrom && s.headerVia && s.headerTo) {
+            setHeaderGradient({
+              from: s.headerFrom,
+              via: s.headerVia,
+              to: s.headerTo,
+            });
+          }
         }
       } catch (err) {
         console.warn('Gagal memuat data modul dari Firestore:', err);
@@ -577,13 +619,40 @@ export default function App() {
     }
   }, [logoUrl]);
 
-  const updateLogoUrl = (newLogoUrl: string) => {
+  // Persist Header Gradient & Sync CSS variables on document.documentElement
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        HEADER_GRADIENT_STORAGE_KEY,
+        JSON.stringify(headerGradient)
+      );
+    } catch {
+      // Ignore storage error
+    }
+    const root = document.documentElement;
+    root.style.setProperty('--header-grad-from', headerGradient.from);
+    root.style.setProperty('--header-grad-via', headerGradient.via);
+    root.style.setProperty('--header-grad-to', headerGradient.to);
+  }, [headerGradient]);
+
+  const updateAppearanceSettings = (
+    newLogoUrl: string,
+    newGradient: HeaderGradientColors
+  ) => {
     setLogoUrl(newLogoUrl);
+    setHeaderGradient(newGradient);
     saveCurriculumModule(
       'settings',
-      [{ logoUrl: newLogoUrl }],
-      'Pengaturan Logo Admin'
-    ).catch((err) => console.warn('Gagal menyimpan pengaturan logo:', err));
+      [
+        {
+          logoUrl: newLogoUrl,
+          headerFrom: newGradient.from,
+          headerVia: newGradient.via,
+          headerTo: newGradient.to,
+        },
+      ],
+      'Pengaturan Logo & Header Admin'
+    ).catch((err) => console.warn('Gagal menyimpan pengaturan tampilan:', err));
   };
 
   useEffect(() => {
@@ -1022,7 +1091,7 @@ export default function App() {
   return (
     <div className="bg-slate-50 text-slate-800 dark:bg-navy-950 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col">
       {/* Top Header & Navigation */}
-      <header className="sticky top-0 z-40 bg-gradient-to-r from-[#1E3A8A] via-[#2563EB] to-[#1D4ED8] dark:from-[#0F172A] dark:via-[#1E3A8A] dark:to-[#1D4ED8] backdrop-blur-md text-white border-b border-blue-400/30 shadow-lg no-print">
+      <header className="sticky top-0 z-40 header-custom-gradient backdrop-blur-md text-white border-b border-white/20 shadow-lg no-print">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 sm:h-20 gap-3">
             {/* Brand Identity (Klik untuk kembali ke Beranda) */}
@@ -1076,11 +1145,11 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setLogoModalOpen(true)}
-                    title="Ubah Logo & Favicon"
+                    title="Pengaturan Logo & Warna Gradien Header"
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/95 hover:bg-white text-blue-800 text-xs font-bold shadow-sm transition-all"
                   >
-                    <ImageIcon className="w-3.5 h-3.5 text-blue-700" />
-                    <span className="hidden sm:inline">Ubah Logo</span>
+                    <Palette className="w-3.5 h-3.5 text-blue-700" />
+                    <span className="hidden sm:inline">Logo & Header</span>
                   </button>
                   <button
                     type="button"
@@ -3565,11 +3634,13 @@ export default function App() {
         isOpen={logoModalOpen}
         currentLogoUrl={logoUrl}
         defaultLogoUrl={DEFAULT_LOGO_URL}
+        currentGradient={headerGradient}
+        defaultGradient={DEFAULT_HEADER_GRADIENT}
         onClose={() => setLogoModalOpen(false)}
-        onSave={(newLogoUrl) => {
-          updateLogoUrl(newLogoUrl);
+        onSave={(newLogoUrl, newGradient) => {
+          updateAppearanceSettings(newLogoUrl, newGradient);
           setLogoModalOpen(false);
-          showToast('Logo header dan favicon berhasil diperbarui.');
+          showToast('Logo dan warna gradien header berhasil diperbarui.');
         }}
       />
 

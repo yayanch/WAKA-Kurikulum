@@ -34,6 +34,24 @@ body {
   box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);
 }
 
+.header-custom-gradient {
+  background-image: linear-gradient(
+    to right,
+    var(--header-grad-from, #1E3A8A),
+    var(--header-grad-via, #2563EB),
+    var(--header-grad-to, #1D4ED8)
+  );
+}
+
+.header-preview-gradient {
+  background-image: linear-gradient(
+    to right,
+    var(--preview-grad-from, #1E3A8A),
+    var(--preview-grad-via, #2563EB),
+    var(--preview-grad-to, #1D4ED8)
+  );
+}
+
 @media print {
   .no-print {
     display: none !important;

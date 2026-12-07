@@ -7,6 +7,7 @@ import {
   Upload,
   RotateCcw,
   Image as ImageIcon,
+  Palette,
 } from 'lucide-react';
 import {
   KalenderItem,
@@ -1473,23 +1474,73 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
   );
 };
 
+export interface HeaderGradientColors {
+  from: string;
+  via: string;
+  to: string;
+}
+
+const HEADER_GRADIENT_PRESETS: {
+  name: string;
+  colors: HeaderGradientColors;
+  badgeClass: string;
+}[] = [
+  {
+    name: 'Biru Royal (Standar)',
+    colors: { from: '#1E3A8A', via: '#2563EB', to: '#1D4ED8' },
+    badgeClass: 'bg-gradient-to-r from-[#1E3A8A] via-[#2563EB] to-[#1D4ED8]',
+  },
+  {
+    name: 'Navy Akademik',
+    colors: { from: '#0F172A', via: '#1E3A8A', to: '#0369A1' },
+    badgeClass: 'bg-gradient-to-r from-[#0F172A] via-[#1E3A8A] to-[#0369A1]',
+  },
+  {
+    name: 'Hijau Zamrud',
+    colors: { from: '#064E3B', via: '#059669', to: '#047857' },
+    badgeClass: 'bg-gradient-to-r from-[#064E3B] via-[#059669] to-[#047857]',
+  },
+  {
+    name: 'Ungu Indigo',
+    colors: { from: '#312E81', via: '#4F46E5', to: '#4338CA' },
+    badgeClass: 'bg-gradient-to-r from-[#312E81] via-[#4F46E5] to-[#4338CA]',
+  },
+  {
+    name: 'Merah Maroon',
+    colors: { from: '#7F1D1D', via: '#DC2626', to: '#B91C1C' },
+    badgeClass: 'bg-gradient-to-r from-[#7F1D1D] via-[#DC2626] to-[#B91C1C]',
+  },
+  {
+    name: 'Biru Samudra (Teal)',
+    colors: { from: '#134E4A', via: '#0D9488', to: '#0284C7' },
+    badgeClass: 'bg-gradient-to-r from-[#134E4A] via-[#0D9488] to-[#0284C7]',
+  },
+];
+
 interface LogoSettingsModalProps {
   isOpen: boolean;
   currentLogoUrl: string;
   defaultLogoUrl: string;
+  currentGradient: HeaderGradientColors;
+  defaultGradient: HeaderGradientColors;
   onClose: () => void;
-  onSave: (newLogoUrl: string) => void;
+  onSave: (newLogoUrl: string, newGradient: HeaderGradientColors) => void;
 }
 
 export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
   isOpen,
   currentLogoUrl,
   defaultLogoUrl,
+  currentGradient,
+  defaultGradient,
   onClose,
   onSave,
 }) => {
   const [previewUrl, setPreviewUrl] = useState(currentLogoUrl);
   const [urlInput, setUrlInput] = useState('');
+  const [gradFrom, setGradFrom] = useState(currentGradient.from);
+  const [gradVia, setGradVia] = useState(currentGradient.via);
+  const [gradTo, setGradTo] = useState(currentGradient.to);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1500,10 +1551,21 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
       setUrlInput(
         currentLogoUrl.startsWith('data:') ? '' : currentLogoUrl
       );
+      setGradFrom(currentGradient.from);
+      setGradVia(currentGradient.via);
+      setGradTo(currentGradient.to);
       setErrorMsg(null);
       setIsProcessing(false);
     }
-  }, [isOpen, currentLogoUrl]);
+  }, [isOpen, currentLogoUrl, currentGradient]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const root = document.documentElement;
+    root.style.setProperty('--preview-grad-from', gradFrom);
+    root.style.setProperty('--preview-grad-via', gradVia);
+    root.style.setProperty('--preview-grad-to', gradTo);
+  }, [isOpen, gradFrom, gradVia, gradTo]);
 
   if (!isOpen) return null;
 
@@ -1584,7 +1646,11 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const finalLogo = (urlInput.trim() || previewUrl || defaultLogoUrl).trim();
-    onSave(finalLogo);
+    onSave(finalLogo, {
+      from: gradFrom || defaultGradient.from,
+      via: gradVia || defaultGradient.via,
+      to: gradTo || defaultGradient.to,
+    });
   };
 
   return (
@@ -1592,11 +1658,13 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
       id="logo-settings-modal"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
     >
-      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between">
+      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-5 py-4 header-preview-gradient text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <ImageIcon className="w-5 h-5 text-blue-100" />
-            <h3 className="text-base font-bold">Pengaturan Logo & Favicon</h3>
+            <Palette className="w-5 h-5 text-blue-100" />
+            <h3 className="text-base font-bold">
+              Pengaturan Logo & Warna Gradien Header
+            </h3>
           </div>
           <button
             type="button"
@@ -1607,23 +1675,31 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <div className="flex items-center gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
-            <div className="w-16 h-16 rounded-2xl bg-white border border-slate-200 shadow-md flex items-center justify-center p-1.5 shrink-0">
-              <img
-                src={urlInput.trim() || previewUrl || defaultLogoUrl}
-                alt="Pratinjau Logo"
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <div className="space-y-1.5 min-w-0">
-              <p className="text-xs font-bold text-navy-900 dark:text-white">
-                Pratinjau Logo Header & Favicon
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                Logo yang disimpan akan otomatis diterapkan pada header aplikasi
-                dan ikon tab browser (favicon).
-              </p>
+        <form
+          onSubmit={handleSubmit}
+          className="p-5 space-y-5 overflow-y-auto"
+        >
+          {/* Live Preview Header */}
+          <div className="space-y-1.5">
+            <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+              Pratinjau Tampilan Header
+            </span>
+            <div className="header-preview-gradient rounded-2xl p-4 text-white shadow-md border border-white/20 flex items-center gap-3">
+              <div className="w-11 h-11 rounded-xl bg-white border border-white/80 shadow-md flex items-center justify-center p-1 shrink-0">
+                <img
+                  src={urlInput.trim() || previewUrl || defaultLogoUrl}
+                  alt="Pratinjau Logo"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm sm:text-base font-bold tracking-tight text-white truncate">
+                  Kurikulum SMKN 6 Garut
+                </p>
+                <p className="text-[11px] text-white/85 truncate">
+                  Informasi dan Dokumentasi Akademik
+                </p>
+              </div>
             </div>
           </div>
 
@@ -1633,10 +1709,159 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
             </div>
           )}
 
-          <div className="space-y-2">
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-              Unggah File Gambar Logo Baru
-            </label>
+          {/* Bagian 1: Pengaturan Warna Gradien Header */}
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-navy-900 dark:text-white flex items-center gap-1.5">
+                <Palette className="w-4 h-4 text-sky-600" />
+                Warna Gradien Header
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setGradFrom(defaultGradient.from);
+                  setGradVia(defaultGradient.via);
+                  setGradTo(defaultGradient.to);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset Warna
+              </button>
+            </div>
+
+            {/* Preset Pilihan Gradien */}
+            <div>
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2">
+                Pilihan Preset Gradien Cepat:
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {HEADER_GRADIENT_PRESETS.map((preset) => {
+                  const isSelected =
+                    gradFrom.toLowerCase() ===
+                      preset.colors.from.toLowerCase() &&
+                    gradVia.toLowerCase() === preset.colors.via.toLowerCase() &&
+                    gradTo.toLowerCase() === preset.colors.to.toLowerCase();
+                  return (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() => {
+                        setGradFrom(preset.colors.from);
+                        setGradVia(preset.colors.via);
+                        setGradTo(preset.colors.to);
+                      }}
+                      className={`p-2 rounded-xl border text-left transition-all flex items-center gap-2 ${
+                        isSelected
+                          ? 'border-sky-500 bg-sky-50/80 dark:bg-sky-900/30 ring-2 ring-sky-500/30'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`w-6 h-6 rounded-lg shrink-0 shadow-inner border border-white/30 ${preset.badgeClass}`}
+                      />
+                      <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 leading-tight truncate">
+                        {preset.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Kustomisasi 3 Titik Warna Gradien */}
+            <div>
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2">
+                Kustomisasi Warna Gradien (Kiri • Tengah • Kanan):
+              </p>
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    Warna Kiri
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="color"
+                      value={gradFrom}
+                      onChange={(e) => setGradFrom(e.target.value)}
+                      className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent p-0 shrink-0"
+                    />
+                    <input
+                      type="text"
+                      value={gradFrom}
+                      onChange={(e) => setGradFrom(e.target.value)}
+                      maxLength={7}
+                      className="w-full text-[11px] font-mono font-bold text-slate-700 dark:text-slate-200 bg-transparent outline-none uppercase"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    Warna Tengah
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="color"
+                      value={gradVia}
+                      onChange={(e) => setGradVia(e.target.value)}
+                      className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent p-0 shrink-0"
+                    />
+                    <input
+                      type="text"
+                      value={gradVia}
+                      onChange={(e) => setGradVia(e.target.value)}
+                      maxLength={7}
+                      className="w-full text-[11px] font-mono font-bold text-slate-700 dark:text-slate-200 bg-transparent outline-none uppercase"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    Warna Kanan
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="color"
+                      value={gradTo}
+                      onChange={(e) => setGradTo(e.target.value)}
+                      className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent p-0 shrink-0"
+                    />
+                    <input
+                      type="text"
+                      value={gradTo}
+                      onChange={(e) => setGradTo(e.target.value)}
+                      maxLength={7}
+                      className="w-full text-[11px] font-mono font-bold text-slate-700 dark:text-slate-200 bg-transparent outline-none uppercase"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bagian 2: Pengaturan Logo & Favicon */}
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-navy-900 dark:text-white flex items-center gap-1.5">
+                <ImageIcon className="w-4 h-4 text-sky-600" />
+                Gambar Logo & Favicon
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewUrl(defaultLogoUrl);
+                  setUrlInput(defaultLogoUrl);
+                  setErrorMsg(null);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Logo Standar
+              </button>
+            </div>
+
             <input
               ref={fileInputRef}
               type="file"
@@ -1652,39 +1877,29 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-60"
               >
                 <Upload className="w-3.5 h-3.5" />
-                {isProcessing ? 'Memproses Gambar...' : 'Pilih Gambar (.png / .jpg)'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPreviewUrl(defaultLogoUrl);
-                  setUrlInput(defaultLogoUrl);
-                  setErrorMsg(null);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Logo Standar
+                {isProcessing
+                  ? 'Memproses Gambar...'
+                  : 'Unggah File Gambar (.png / .jpg)'}
               </button>
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Atau Masukkan URL Gambar Logo (Opsional)
-            </label>
-            <input
-              type="text"
-              value={urlInput}
-              onChange={(e) => {
-                setUrlInput(e.target.value);
-                if (e.target.value.trim()) {
-                  setPreviewUrl(e.target.value.trim());
-                }
-              }}
-              placeholder="https://... atau /assets/..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-mono focus:ring-2 focus:ring-sky-500 outline-none"
-            />
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                Atau Masukkan URL Gambar Logo (Opsional):
+              </label>
+              <input
+                type="text"
+                value={urlInput}
+                onChange={(e) => {
+                  setUrlInput(e.target.value);
+                  if (e.target.value.trim()) {
+                    setPreviewUrl(e.target.value.trim());
+                  }
+                }}
+                placeholder="https://... atau /assets/..."
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono focus:ring-2 focus:ring-sky-500 outline-none"
+              />
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
@@ -1700,7 +1915,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
               disabled={isProcessing}
               className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm disabled:opacity-60"
             >
-              Simpan Logo
+              Simpan Pengaturan
             </button>
           </div>
         </form>
@@ -1708,4 +1923,5 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
     </div>
   );
 };
+
 
