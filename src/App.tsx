@@ -5,7 +5,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  GraduationCap,
   ShieldCheck,
   LogOut,
   Moon,
@@ -89,7 +88,6 @@ import {
   fetchDriveFolderFiles,
   fetchPublicDriveFolderFiles,
   extractDriveFolderId,
-  getDirectDownloadUrl,
   DriveAuthExpiredError,
 } from './utils/googleDrive';
 
@@ -917,8 +915,12 @@ export default function App() {
               title="Kembali ke Beranda"
               className="flex items-center gap-3 min-w-0 cursor-pointer group focus:outline-none"
             >
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/15 group-hover:bg-white/25 border border-white/25 backdrop-blur-sm flex items-center justify-center shadow-md shrink-0 transition-colors">
-                <GraduationCap className="w-6 h-6 text-white" />
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/15 group-hover:bg-white/25 border border-white/25 backdrop-blur-sm flex items-center justify-center shadow-md shrink-0 transition-colors p-1">
+                <img
+                  src="/assets/aistudio/SMK_Negeri_6_Garut_Emblem_9a571a06.png"
+                  alt="Logo SMKN 6 Garut"
+                  className="w-full h-full object-contain drop-shadow-sm"
+                />
               </div>
               <div className="min-w-0">
                 <h1 className="text-base sm:text-xl font-bold tracking-tight text-white group-hover:text-blue-100 truncate transition-colors">
@@ -2986,15 +2988,6 @@ export default function App() {
                       />
                       Muat Ulang Drive
                     </button>
-                    <a
-                      href={activeInlineFolder.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Unduh Semua (Google Drive)
-                    </a>
                   </div>
                 </div>
 
@@ -3067,10 +3060,6 @@ export default function App() {
                           {activeInlineFolderFiles.map((file, idx) => {
                             const viewHref =
                               file.webViewLink || activeInlineFolder.url;
-                            const downloadHref = getDirectDownloadUrl(
-                              file,
-                              activeInlineFolder.url
-                            );
                             return (
                               <tr
                                 key={file.id || idx}
@@ -3111,18 +3100,6 @@ export default function App() {
                                     >
                                       <ExternalLink className="w-4 h-4" />
                                     </a>
-                                    <a
-                                      href={downloadHref}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      onClick={() =>
-                                        showToast(`Mengunduh ${file.name}...`)
-                                      }
-                                      title="Download File"
-                                      className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm inline-flex items-center justify-center"
-                                    >
-                                      <Download className="w-4 h-4" />
-                                    </a>
                                   </div>
                                 </td>
                               </tr>
@@ -3136,10 +3113,6 @@ export default function App() {
                       {activeInlineFolderFiles.map((file, idx) => {
                         const viewHref =
                           file.webViewLink || activeInlineFolder.url;
-                        const downloadHref = getDirectDownloadUrl(
-                          file,
-                          activeInlineFolder.url
-                        );
                         return (
                           <div
                             key={file.id || idx}
@@ -3168,18 +3141,6 @@ export default function App() {
                                 className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white"
                               >
                                 <ExternalLink className="w-4 h-4" />
-                              </a>
-                              <a
-                                href={downloadHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() =>
-                                  showToast(`Mengunduh ${file.name}...`)
-                                }
-                                title="Download File"
-                                className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white"
-                              >
-                                <Download className="w-4 h-4" />
                               </a>
                             </div>
                           </div>

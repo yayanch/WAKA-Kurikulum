@@ -157,7 +157,7 @@ function parseEmbeddedFolderHtml(html: string): ParsedDriveFile[] {
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
   app.get('/api/drive-folder', async (req, res) => {
     const rawTarget =
