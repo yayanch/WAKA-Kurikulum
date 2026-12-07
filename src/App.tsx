@@ -1439,15 +1439,15 @@ export default function App() {
                   e.preventDefault();
                   switchTab('kalender');
                 }}
-                className="cursor-pointer glass-card rounded-2xl aspect-square min-h-[104px] p-2.5 shadow-sm active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
+                className="cursor-pointer rounded-2xl aspect-square min-h-[104px] p-2.5 bg-gradient-to-br from-[#0C4A6E] via-[#075985] to-[#0369A1] border border-sky-400/30 text-white shadow-md active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
               >
-                <div className="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 text-white flex items-center justify-center shrink-0">
                   <CalendarDays className="w-5 h-5" />
                 </div>
-                <span className="text-[11px] font-bold text-navy-900 dark:text-white leading-tight line-clamp-2">
+                <span className="text-[11px] font-bold text-white leading-tight line-clamp-2">
                   Kalender Akademik
                 </span>
-                <span className="text-[10px] font-semibold text-sky-600 dark:text-sky-400 leading-none">
+                <span className="text-[10px] font-semibold text-sky-100 leading-none">
                   {kalenderAkademikData.length} Agenda
                 </span>
               </a>
@@ -1458,15 +1458,15 @@ export default function App() {
                   e.preventDefault();
                   switchTab('jadwal');
                 }}
-                className="cursor-pointer glass-card rounded-2xl aspect-square min-h-[104px] p-2.5 shadow-sm active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
+                className="cursor-pointer rounded-2xl aspect-square min-h-[104px] p-2.5 bg-gradient-to-br from-[#312E81] via-[#3730A3] to-[#4338CA] border border-indigo-400/30 text-white shadow-md active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
               >
-                <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 text-white flex items-center justify-center shrink-0">
                   <Clock className="w-5 h-5" />
                 </div>
-                <span className="text-[11px] font-bold text-navy-900 dark:text-white leading-tight line-clamp-2">
+                <span className="text-[11px] font-bold text-white leading-tight line-clamp-2">
                   Jadwal Pelajaran
                 </span>
-                <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 leading-none">
+                <span className="text-[10px] font-semibold text-indigo-100 leading-none">
                   {jadwalPelajaranData.length} Jadwal
                 </span>
               </a>
@@ -1477,15 +1477,15 @@ export default function App() {
                   e.preventDefault();
                   switchTab('staff');
                 }}
-                className="cursor-pointer glass-card rounded-2xl aspect-square min-h-[104px] p-2.5 shadow-sm active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
+                className="cursor-pointer rounded-2xl aspect-square min-h-[104px] p-2.5 bg-gradient-to-br from-[#78350F] via-[#92400E] to-[#B45309] border border-amber-400/30 text-white shadow-md active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
               >
-                <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 text-white flex items-center justify-center shrink-0">
                   <UserCog className="w-5 h-5" />
                 </div>
-                <span className="text-[11px] font-bold text-navy-900 dark:text-white leading-tight line-clamp-2">
+                <span className="text-[11px] font-bold text-white leading-tight line-clamp-2">
                   Staff Pengajar
                 </span>
-                <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 leading-none">
+                <span className="text-[10px] font-semibold text-amber-100 leading-none">
                   {staffPengajarData.length} Guru
                 </span>
               </a>
@@ -1515,15 +1515,15 @@ export default function App() {
                   e.preventDefault();
                   switchTab('dokumen');
                 }}
-                className="cursor-pointer glass-card rounded-2xl aspect-square min-h-[104px] p-2.5 shadow-sm active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
+                className="cursor-pointer rounded-2xl aspect-square min-h-[104px] p-2.5 bg-gradient-to-br from-[#064E3B] via-[#065F46] to-[#047857] border border-emerald-400/30 text-white shadow-md active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
               >
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 text-white flex items-center justify-center shrink-0">
                   <FileText className="w-5 h-5" />
                 </div>
-                <span className="text-[11px] font-bold text-navy-900 dark:text-white leading-tight line-clamp-2">
+                <span className="text-[11px] font-bold text-white leading-tight line-clamp-2">
                   Dokumen Kurikulum
                 </span>
-                <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 leading-none">
+                <span className="text-[10px] font-semibold text-emerald-100 leading-none">
                   {dokumenKurikulumData.length} Dokumen
                 </span>
               </a>
@@ -1534,15 +1534,15 @@ export default function App() {
                   e.preventDefault();
                   switchTab('walikelas');
                 }}
-                className="cursor-pointer glass-card rounded-2xl aspect-square min-h-[104px] p-2.5 shadow-sm active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
+                className="cursor-pointer rounded-2xl aspect-square min-h-[104px] p-2.5 bg-gradient-to-br from-[#4C1D95] via-[#5B21B6] to-[#6D28D9] border border-purple-400/30 text-white shadow-md active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
               >
-                <div className="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 text-white flex items-center justify-center shrink-0">
                   <Users className="w-5 h-5" />
                 </div>
-                <span className="text-[11px] font-bold text-navy-900 dark:text-white leading-tight line-clamp-2">
+                <span className="text-[11px] font-bold text-white leading-tight line-clamp-2">
                   Wali Kelas
                 </span>
-                <span className="text-[10px] font-semibold text-purple-700 dark:text-purple-400 leading-none">
+                <span className="text-[10px] font-semibold text-purple-100 leading-none">
                   {waliKelasData.length} Rombel
                 </span>
               </a>
