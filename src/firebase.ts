@@ -150,7 +150,8 @@ export type CurriculumModuleId =
   | 'staff'
   | 'dokumen'
   | 'walikelas'
-  | 'drive';
+  | 'drive'
+  | 'settings';
 
 export interface CurriculumModuleDoc<T> {
   moduleId: CurriculumModuleId;

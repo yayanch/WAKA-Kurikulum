@@ -36,6 +36,7 @@ import {
   RefreshCw,
   ExternalLink,
   AlertCircle,
+  Image as ImageIcon,
 } from 'lucide-react';
 import {
   TabId,
@@ -74,6 +75,7 @@ import {
   DokumenModal,
   WaliKelasModal,
   DriveFolderModal,
+  LogoSettingsModal,
 } from './components/Modals';
 import {
   auth,
@@ -111,6 +113,10 @@ function loadFromStorage<T>(
   }
   return JSON.parse(JSON.stringify(fallback));
 }
+
+const DEFAULT_LOGO_URL =
+  '/assets/aistudio/SMK_Negeri_6_Garut_Emblem_9a571a06.png';
+const LOGO_STORAGE_KEY = 'smkn6_kurikulum_logo_v1';
 
 const TAB_PATHS: Record<TabId, string> = {
   beranda: '/',
@@ -245,6 +251,14 @@ export default function App() {
 
   // Modals State
   const [adminLoginModalOpen, setAdminLoginModalOpen] = useState(false);
+  const [logoModalOpen, setLogoModalOpen] = useState(false);
+  const [logoUrl, setLogoUrl] = useState<string>(() => {
+    try {
+      return localStorage.getItem(LOGO_STORAGE_KEY) || DEFAULT_LOGO_URL;
+    } catch {
+      return DEFAULT_LOGO_URL;
+    }
+  });
 
   const [kalenderModalOpen, setKalenderModalOpen] = useState(false);
   const [kalenderEditIndex, setKalenderEditIndex] = useState<number | null>(
@@ -360,6 +374,7 @@ export default function App() {
           dokumenDoc,
           walikelasDoc,
           driveDoc,
+          settingsDoc,
         ] = await Promise.all([
           fetchCurriculumModule<KalenderItem>('kalender'),
           fetchCurriculumModule<JadwalItem>('jadwal'),
@@ -367,6 +382,7 @@ export default function App() {
           fetchCurriculumModule<DokumenItem>('dokumen'),
           fetchCurriculumModule<WaliKelasItem>('walikelas'),
           fetchCurriculumModule<DriveFolderItem>('drive'),
+          fetchCurriculumModule<{ logoUrl?: string }>('settings'),
         ]);
 
         if (!isMounted) return;
@@ -392,6 +408,9 @@ export default function App() {
         }
         if (driveDoc) {
           setDriveFolders(driveDoc.items);
+        }
+        if (settingsDoc && settingsDoc.items[0]?.logoUrl) {
+          setLogoUrl(settingsDoc.items[0].logoUrl);
         }
       } catch (err) {
         console.warn('Gagal memuat data modul dari Firestore:', err);
@@ -535,6 +554,37 @@ export default function App() {
       console.warn('Gagal menyimpan data folder Drive ke localStorage:', err);
     }
   }, [driveFolders]);
+
+  // Persist Logo & Sync Favicon in document.head
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOGO_STORAGE_KEY, logoUrl);
+    } catch {
+      // Ignore storage error
+    }
+    const iconLinks = document.querySelectorAll<HTMLLinkElement>(
+      'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]'
+    );
+    if (iconLinks.length > 0) {
+      iconLinks.forEach((link) => {
+        link.href = logoUrl;
+      });
+    } else {
+      const newLink = document.createElement('link');
+      newLink.rel = 'icon';
+      newLink.href = logoUrl;
+      document.head.appendChild(newLink);
+    }
+  }, [logoUrl]);
+
+  const updateLogoUrl = (newLogoUrl: string) => {
+    setLogoUrl(newLogoUrl);
+    saveCurriculumModule(
+      'settings',
+      [{ logoUrl: newLogoUrl }],
+      'Pengaturan Logo Admin'
+    ).catch((err) => console.warn('Gagal menyimpan pengaturan logo:', err));
+  };
 
   useEffect(() => {
     const handleLocationChange = () => {
@@ -987,7 +1037,7 @@ export default function App() {
             >
               <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white border border-white/80 flex items-center justify-center shadow-md shrink-0 transition-transform group-hover:scale-105 p-1">
                 <img
-                  src="/assets/aistudio/SMK_Negeri_6_Garut_Emblem_9a571a06.png"
+                  src={logoUrl}
                   alt="Logo SMKN 6 Garut"
                   className="w-full h-full object-contain drop-shadow-sm"
                 />
@@ -1023,6 +1073,15 @@ export default function App() {
                     <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
                     Admin Aktif
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => setLogoModalOpen(true)}
+                    title="Ubah Logo & Favicon"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/95 hover:bg-white text-blue-800 text-xs font-bold shadow-sm transition-all"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5 text-blue-700" />
+                    <span className="hidden sm:inline">Ubah Logo</span>
+                  </button>
                   <button
                     type="button"
                     onClick={async () => {
@@ -2829,7 +2888,9 @@ export default function App() {
                               <th className="py-3.5 px-3 text-center">
                                 Isi File
                               </th>
-                              <th className="py-3.5 px-4 text-right">Aksi</th>
+                              {isAdminLoggedIn && (
+                                <th className="py-3.5 px-4 text-right">Aksi</th>
+                              )}
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/70 dark:bg-slate-900/50">
@@ -2876,63 +2937,35 @@ export default function App() {
                                       {fileCount} File
                                     </span>
                                   </td>
-                                  <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                                    <div className="inline-flex items-center justify-end gap-1.5">
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          openInlineFolder(folder.id);
-                                        }}
-                                        title="Buka Isi Folder"
-                                        className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition-colors"
-                                      >
-                                        <FolderOpen className="w-4 h-4" />
-                                      </button>
-                                      <a
-                                        href={folder.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          showToast(
-                                            'Membuka tautan unduhan Google Drive...'
-                                          );
-                                        }}
-                                        title="Download Folder Google Drive"
-                                        className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors inline-flex items-center justify-center"
-                                      >
-                                        <Download className="w-4 h-4" />
-                                      </a>
-                                      {isAdminLoggedIn && (
-                                        <>
-                                          <button
-                                            type="button"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              setDriveEditId(folder.id);
-                                              setDriveModalOpen(true);
-                                            }}
-                                            title="Edit Folder"
-                                            className="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 transition-colors"
-                                          >
-                                            <Edit3 className="w-4 h-4" />
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              setPendingDeleteId(folder.id);
-                                            }}
-                                            title="Hapus Folder"
-                                            className="p-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
-                                          >
-                                            <Trash2 className="w-4 h-4" />
-                                          </button>
-                                        </>
-                                      )}
-                                    </div>
-                                  </td>
+                                  {isAdminLoggedIn && (
+                                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                                      <div className="inline-flex items-center justify-end gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setDriveEditId(folder.id);
+                                            setDriveModalOpen(true);
+                                          }}
+                                          title="Edit Folder"
+                                          className="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 transition-colors"
+                                        >
+                                          <Edit3 className="w-4 h-4" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setPendingDeleteId(folder.id);
+                                          }}
+                                          title="Hapus Folder"
+                                          className="p-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
+                                        >
+                                          <Trash2 className="w-4 h-4" />
+                                        </button>
+                                      </div>
+                                    </td>
+                                  )}
                                 </tr>
                               );
                             })}
@@ -2982,61 +3015,33 @@ export default function App() {
                                 <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                                   {fileCount} File Tersedia
                                 </span>
-                                <div className="inline-flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      openInlineFolder(folder.id);
-                                    }}
-                                    title="Buka Isi Folder"
-                                    className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm"
-                                  >
-                                    <FolderOpen className="w-4 h-4" />
-                                  </button>
-                                  <a
-                                    href={folder.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      showToast(
-                                        'Membuka tautan unduhan Google Drive...'
-                                      );
-                                    }}
-                                    title="Download Folder Google Drive"
-                                    className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm inline-flex items-center justify-center"
-                                  >
-                                    <Download className="w-4 h-4" />
-                                  </a>
-                                  {isAdminLoggedIn && (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setDriveEditId(folder.id);
-                                          setDriveModalOpen(true);
-                                        }}
-                                        title="Edit Folder"
-                                        className="p-2 rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300"
-                                      >
-                                        <Edit3 className="w-4 h-4" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setPendingDeleteId(folder.id);
-                                        }}
-                                        title="Hapus Folder"
-                                        className="p-2 rounded-xl bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300"
-                                      >
-                                        <Trash2 className="w-4 h-4" />
-                                      </button>
-                                    </>
-                                  )}
-                                </div>
+                                {isAdminLoggedIn && (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setDriveEditId(folder.id);
+                                        setDriveModalOpen(true);
+                                      }}
+                                      title="Edit Folder"
+                                      className="p-2 rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300"
+                                    >
+                                      <Edit3 className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setPendingDeleteId(folder.id);
+                                      }}
+                                      title="Hapus Folder"
+                                      className="p-2 rounded-xl bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                )}
                               </div>
                             </div>
                           );
@@ -3158,6 +3163,20 @@ export default function App() {
                           {activeInlineFolderFiles.map((file, idx) => {
                             const viewHref =
                               file.webViewLink || activeInlineFolder.url;
+                            const idMatch = viewHref.match(
+                              /\/d\/([a-zA-Z0-9_-]{10,128})/
+                            );
+                            const resolvedFileId =
+                              file.id || (idMatch ? idMatch[1] : '');
+                            const downloadHref =
+                              file.webContentLink ||
+                              (resolvedFileId && file.type !== 'Folder'
+                                ? viewHref.includes('docs.google.com/spreadsheets')
+                                  ? `https://docs.google.com/spreadsheets/d/${resolvedFileId}/export?format=xlsx`
+                                  : viewHref.includes('docs.google.com/document')
+                                  ? `https://docs.google.com/document/d/${resolvedFileId}/export?format=pdf`
+                                  : `https://drive.google.com/uc?export=download&id=${resolvedFileId}`
+                                : viewHref);
                             return (
                               <tr
                                 key={file.id || idx}
@@ -3194,9 +3213,21 @@ export default function App() {
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       title="Lihat di Google Drive"
-                                      className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm inline-flex items-center justify-center"
+                                      className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm inline-flex items-center justify-center transition-colors"
                                     >
                                       <ExternalLink className="w-4 h-4" />
+                                    </a>
+                                    <a
+                                      href={downloadHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={() =>
+                                        showToast(`Mengunduh ${file.name}...`)
+                                      }
+                                      title="Download File"
+                                      className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm inline-flex items-center justify-center transition-colors"
+                                    >
+                                      <Download className="w-4 h-4" />
                                     </a>
                                   </div>
                                 </td>
@@ -3211,6 +3242,20 @@ export default function App() {
                       {activeInlineFolderFiles.map((file, idx) => {
                         const viewHref =
                           file.webViewLink || activeInlineFolder.url;
+                        const idMatch = viewHref.match(
+                          /\/d\/([a-zA-Z0-9_-]{10,128})/
+                        );
+                        const resolvedFileId =
+                          file.id || (idMatch ? idMatch[1] : '');
+                        const downloadHref =
+                          file.webContentLink ||
+                          (resolvedFileId && file.type !== 'Folder'
+                            ? viewHref.includes('docs.google.com/spreadsheets')
+                              ? `https://docs.google.com/spreadsheets/d/${resolvedFileId}/export?format=xlsx`
+                              : viewHref.includes('docs.google.com/document')
+                              ? `https://docs.google.com/document/d/${resolvedFileId}/export?format=pdf`
+                              : `https://drive.google.com/uc?export=download&id=${resolvedFileId}`
+                            : viewHref);
                         return (
                           <div
                             key={file.id || idx}
@@ -3239,6 +3284,18 @@ export default function App() {
                                 className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white"
                               >
                                 <ExternalLink className="w-4 h-4" />
+                              </a>
+                              <a
+                                href={downloadHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() =>
+                                  showToast(`Mengunduh ${file.name}...`)
+                                }
+                                title="Download File"
+                                className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white"
+                              >
+                                <Download className="w-4 h-4" />
                               </a>
                             </div>
                           </div>
@@ -3501,6 +3558,18 @@ export default function App() {
               : 'Folder Google Drive baru berhasil ditambahkan.'
           );
           setDriveModalOpen(false);
+        }}
+      />
+
+      <LogoSettingsModal
+        isOpen={logoModalOpen}
+        currentLogoUrl={logoUrl}
+        defaultLogoUrl={DEFAULT_LOGO_URL}
+        onClose={() => setLogoModalOpen(false)}
+        onSave={(newLogoUrl) => {
+          updateLogoUrl(newLogoUrl);
+          setLogoModalOpen(false);
+          showToast('Logo header dan favicon berhasil diperbarui.');
         }}
       />
 
