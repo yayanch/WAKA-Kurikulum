@@ -915,7 +915,7 @@ export default function App() {
               title="Kembali ke Beranda"
               className="flex items-center gap-3 min-w-0 cursor-pointer group focus:outline-none"
             >
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/15 group-hover:bg-white/25 border border-white/25 backdrop-blur-sm flex items-center justify-center shadow-md shrink-0 transition-colors p-1">
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white border border-white/80 flex items-center justify-center shadow-md shrink-0 transition-transform group-hover:scale-105 p-1">
                 <img
                   src="/assets/aistudio/SMK_Negeri_6_Garut_Emblem_9a571a06.png"
                   alt="Logo SMKN 6 Garut"
