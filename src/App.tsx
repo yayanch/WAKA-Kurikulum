@@ -37,6 +37,7 @@ import {
   ExternalLink,
   AlertCircle,
   Palette,
+  X,
 } from 'lucide-react';
 import {
   TabId,
@@ -252,6 +253,7 @@ export default function App() {
   const [filterDriveTahun, setFilterDriveTahun] = useState('ALL');
   const [filterDriveSemester, setFilterDriveSemester] = useState('ALL');
   const [filterDriveJenis, setFilterDriveJenis] = useState('ALL');
+  const [inlineFileSearch, setInlineFileSearch] = useState('');
   const [activeInlineFolderId, setActiveInlineFolderId] = useState<
     number | null
   >(() => resolveFolderIdFromUrl());
@@ -320,6 +322,7 @@ export default function App() {
   >({});
   const [isLoadingDriveFiles, setIsLoadingDriveFiles] = useState(false);
   const [driveFetchError, setDriveFetchError] = useState<string | null>(null);
+  const syncedDriveUrlsRef = useRef<Set<string>>(new Set());
 
   // Toast State
   const [toastText, setToastText] = useState('Berhasil disimpan.');
@@ -673,6 +676,7 @@ export default function App() {
     setMobileMenuOpen(false);
     if (tabId === 'nilai') {
       setActiveInlineFolderId(null);
+      setInlineFileSearch('');
     }
     const targetPath = TAB_PATHS[tabId] || '/';
     if (window.location.pathname + window.location.search !== targetPath) {
@@ -683,6 +687,7 @@ export default function App() {
 
   const openInlineFolder = (folderId: number | null) => {
     setActiveInlineFolderId(folderId);
+    setInlineFileSearch('');
     const targetUrl =
       folderId !== null
         ? `${TAB_PATHS.nilai}?folder=${folderId}`
@@ -901,27 +906,73 @@ export default function App() {
         filterWaliKelasTingkat === 'ALL' || w.tingkat === filterWaliKelasTingkat
     );
 
-  const filteredDriveFolders = driveFolders.filter((folder) => {
-    const search = filterDriveSearch.toLowerCase().trim();
+  const driveSearchTerms = filterDriveSearch
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  const matchesDriveFolderFilters = (folder: DriveFolderItem) => {
     const matchTahun =
-      filterDriveTahun === 'ALL' || folder.tahun.includes(filterDriveTahun);
+      filterDriveTahun === 'ALL' ||
+      (folder.tahun || '')
+        .toLowerCase()
+        .includes(filterDriveTahun.toLowerCase());
     const matchSem =
       filterDriveSemester === 'ALL' ||
-      (folder.semester || '').toLowerCase() ===
-        filterDriveSemester.toLowerCase();
+      (folder.semester || 'Ganjil').trim().toLowerCase() ===
+        filterDriveSemester.trim().toLowerCase();
     const matchJenis =
-      filterDriveJenis === 'ALL' || folder.jenis === filterDriveJenis;
-    const fileNames = (folder.files || [])
-      .map((f) => f.name.toLowerCase())
-      .join(' ');
-    const matchSearch =
-      !search ||
-      folder.judul.toLowerCase().includes(search) ||
-      folder.keterangan.toLowerCase().includes(search) ||
-      folder.tahun.toLowerCase().includes(search) ||
-      fileNames.includes(search);
-    return matchTahun && matchSem && matchJenis && matchSearch;
+      filterDriveJenis === 'ALL' ||
+      (folder.jenis || '').trim().toLowerCase() ===
+        filterDriveJenis.trim().toLowerCase();
+    return matchTahun && matchSem && matchJenis;
+  };
+
+  const filteredDriveFolders = driveFolders.filter((folder) => {
+    if (!matchesDriveFolderFilters(folder)) return false;
+    if (driveSearchTerms.length === 0) return true;
+
+    const folderFiles = liveDriveFilesMap[folder.id] ?? folder.files ?? [];
+    const folderMetaText = [
+      folder.judul,
+      folder.keterangan,
+      folder.jenis,
+      folder.tahun,
+      folder.semester,
+      folder.kelas,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+
+    const folderMatches = driveSearchTerms.every((term) =>
+      folderMetaText.includes(term)
+    );
+    if (folderMatches) return true;
+
+    return folderFiles.some((file) => {
+      const fileText = [file.name, file.type || ''].join(' ').toLowerCase();
+      return driveSearchTerms.every((term) => fileText.includes(term));
+    });
   });
+
+  const matchedDriveFiles: { folder: DriveFolderItem; file: DriveFileItem }[] =
+    driveSearchTerms.length === 0
+      ? []
+      : driveFolders.flatMap((folder) => {
+          if (!matchesDriveFolderFilters(folder)) return [];
+          const folderFiles =
+            liveDriveFilesMap[folder.id] ?? folder.files ?? [];
+          return folderFiles
+            .filter((file) => {
+              const fileText = [file.name, file.type || '']
+                .join(' ')
+                .toLowerCase();
+              return driveSearchTerms.every((term) => fileText.includes(term));
+            })
+            .map((file) => ({ folder, file }));
+        });
 
   const activeInlineFolder =
     activeInlineFolderId !== null
@@ -933,6 +984,22 @@ export default function App() {
       ? liveDriveFilesMap[activeInlineFolder.id]
       : activeInlineFolder.files || []
     : [];
+
+  const inlineSearchTerms = inlineFileSearch
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  const filteredInlineFolderFiles: DriveFileItem[] =
+    inlineSearchTerms.length === 0
+      ? activeInlineFolderFiles
+      : activeInlineFolderFiles.filter((file) => {
+          const fileText = [file.name, file.type || '', file.updated || '']
+            .join(' ')
+            .toLowerCase();
+          return inlineSearchTerms.every((term) => fileText.includes(term));
+        });
 
   const activeInlineFolderIdExtracted = activeInlineFolder
     ? extractDriveFolderId(activeInlineFolder.url)
@@ -1010,20 +1077,24 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeInlineFolder?.id, driveAccessToken]);
 
-  // Background public sync for any Google Drive folder that has an empty file list
+  // Background public sync for Google Drive folders so file-name search works across all folders
   useEffect(() => {
     let cancelled = false;
     const foldersToSync = driveFolders.filter((folder) => {
       const fid = extractDriveFolderId(folder.url);
+      const syncKey = `${folder.id}:${folder.url}`;
       return (
         fid &&
         !fid.startsWith('1SMKN6Garut_') &&
-        liveDriveFilesMap[folder.id] === undefined &&
-        (folder.files || []).length === 0
+        !syncedDriveUrlsRef.current.has(syncKey)
       );
     });
 
     if (foldersToSync.length === 0) return;
+
+    foldersToSync.forEach((folder) => {
+      syncedDriveUrlsRef.current.add(`${folder.id}:${folder.url}`);
+    });
 
     (async () => {
       const updates: Record<number, DriveFileItem[]> = {};
@@ -1036,13 +1107,28 @@ export default function App() {
         })
       );
 
-      if (cancelled || Object.keys(updates).length === 0) return;
+      if (cancelled) {
+        foldersToSync.forEach((folder) => {
+          syncedDriveUrlsRef.current.delete(`${folder.id}:${folder.url}`);
+        });
+        return;
+      }
+
+      if (Object.keys(updates).length === 0) return;
 
       setLiveDriveFilesMap((prev) => ({ ...prev, ...updates }));
       setDriveFolders((prev) => {
-        const next = prev.map((f) =>
-          updates[f.id] ? { ...f, files: updates[f.id] } : f
-        );
+        let hasChanges = false;
+        const next = prev.map((f) => {
+          const syncedFiles = updates[f.id];
+          if (!syncedFiles) return f;
+          if (JSON.stringify(f.files || []) !== JSON.stringify(syncedFiles)) {
+            hasChanges = true;
+            return { ...f, files: syncedFiles };
+          }
+          return f;
+        });
+        if (!hasChanges) return prev;
         if (auth.currentUser) {
           saveCurriculumModule(
             'drive',
@@ -2160,15 +2246,25 @@ export default function App() {
                 </p>
               </div>
               <div className="relative w-full lg:w-80">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   id="search-staff"
                   value={searchStaff}
                   onChange={(e) => setSearchStaff(e.target.value)}
                   placeholder="Cari nama guru, NIP, atau mapel..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 transition-all"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 transition-all"
                 />
+                {searchStaff && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchStaff('')}
+                    aria-label="Hapus pencarian staff"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -2964,15 +3060,25 @@ export default function App() {
                   className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-5"
                 >
                   <div className="lg:col-span-2 relative">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       id="filter-drive-search"
                       value={filterDriveSearch}
                       onChange={(e) => setFilterDriveSearch(e.target.value)}
                       placeholder="Cari nama ujian, nama file, atau tahun ajaran..."
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                     />
+                    {filterDriveSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setFilterDriveSearch('')}
+                        aria-label="Hapus kata kunci pencarian"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                   <select
                     id="filter-drive-tahun"
@@ -3011,17 +3117,217 @@ export default function App() {
                   </select>
                 </div>
 
+                {/* Hasil Pencarian Langsung File Hasil Ujian */}
+                {driveSearchTerms.length > 0 && matchedDriveFiles.length > 0 && (
+                  <div className="mt-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">
+                        File Hasil Ujian Ditemukan ({matchedDriveFiles.length})
+                      </h3>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Klik folder untuk membuka semua file di dalamnya
+                      </span>
+                    </div>
+
+                    {/* Desktop Table */}
+                    <div className="hidden md:block overflow-x-auto rounded-xl border border-sky-200 dark:border-sky-800/70">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="bg-sky-50 dark:bg-slate-800/90 text-navy-900 dark:text-slate-200 text-xs uppercase tracking-wider border-b border-sky-200 dark:border-slate-700">
+                            <th className="py-3 px-4">Nama File</th>
+                            <th className="py-3 px-3">Folder Asal</th>
+                            <th className="py-3 px-3">Format</th>
+                            <th className="py-3 px-4 text-right">Aksi</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/85 dark:bg-slate-900/60">
+                          {matchedDriveFiles.map(({ folder, file }, idx) => {
+                            const viewHref = file.webViewLink || folder.url;
+                            const idMatch = viewHref.match(
+                              /\/d\/([a-zA-Z0-9_-]{10,128})/
+                            );
+                            const resolvedFileId =
+                              file.id || (idMatch ? idMatch[1] : '');
+                            const downloadHref =
+                              file.webContentLink ||
+                              (resolvedFileId && file.type !== 'Folder'
+                                ? viewHref.includes('docs.google.com/spreadsheets')
+                                  ? `https://docs.google.com/spreadsheets/d/${resolvedFileId}/export?format=xlsx`
+                                  : viewHref.includes('docs.google.com/document')
+                                  ? `https://docs.google.com/document/d/${resolvedFileId}/export?format=pdf`
+                                  : `https://drive.google.com/uc?export=download&id=${resolvedFileId}`
+                                : viewHref);
+                            return (
+                              <tr
+                                key={`${folder.id}-${file.id || file.name}-${idx}`}
+                                className="hover:bg-sky-50/70 dark:hover:bg-slate-800/70 transition-colors"
+                              >
+                                <td className="py-3 px-4 font-semibold text-navy-900 dark:text-white">
+                                  <div className="flex items-center gap-2.5">
+                                    {file.type === 'Folder' ? (
+                                      <Folder className="w-4 h-4 text-sky-600 shrink-0" />
+                                    ) : (
+                                      <FileSpreadsheet className="w-4 h-4 text-sky-600 shrink-0" />
+                                    )}
+                                    <a
+                                      href={viewHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
+                                    >
+                                      {file.name}
+                                    </a>
+                                  </div>
+                                </td>
+                                <td className="py-3 px-3 text-xs">
+                                  <button
+                                    type="button"
+                                    onClick={() => openInlineFolder(folder.id)}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-100/80 hover:bg-sky-200/80 dark:bg-sky-900/40 dark:hover:bg-sky-900/70 text-sky-800 dark:text-sky-300 font-semibold transition-colors text-left"
+                                  >
+                                    <Folder className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="line-clamp-1">
+                                      {folder.judul}
+                                    </span>
+                                  </button>
+                                </td>
+                                <td className="py-3 px-3 text-xs font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                  {file.type || 'Dokumen'}
+                                </td>
+                                <td className="py-3 px-4 text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center justify-end gap-1.5">
+                                    <a
+                                      href={viewHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      title="Lihat di Google Drive"
+                                      className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm inline-flex items-center justify-center transition-colors"
+                                    >
+                                      <ExternalLink className="w-4 h-4" />
+                                    </a>
+                                    <a
+                                      href={downloadHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={() =>
+                                        showToast(`Mengunduh ${file.name}...`)
+                                      }
+                                      title="Download File"
+                                      className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm inline-flex items-center justify-center transition-colors"
+                                    >
+                                      <Download className="w-4 h-4" />
+                                    </a>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Mobile Cards */}
+                    <div className="md:hidden space-y-2.5">
+                      {matchedDriveFiles.map(({ folder, file }, idx) => {
+                        const viewHref = file.webViewLink || folder.url;
+                        const idMatch = viewHref.match(
+                          /\/d\/([a-zA-Z0-9_-]{10,128})/
+                        );
+                        const resolvedFileId =
+                          file.id || (idMatch ? idMatch[1] : '');
+                        const downloadHref =
+                          file.webContentLink ||
+                          (resolvedFileId && file.type !== 'Folder'
+                            ? viewHref.includes('docs.google.com/spreadsheets')
+                              ? `https://docs.google.com/spreadsheets/d/${resolvedFileId}/export?format=xlsx`
+                              : viewHref.includes('docs.google.com/document')
+                              ? `https://docs.google.com/document/d/${resolvedFileId}/export?format=pdf`
+                              : `https://drive.google.com/uc?export=download&id=${resolvedFileId}`
+                            : viewHref);
+                        return (
+                          <div
+                            key={`${folder.id}-${file.id || file.name}-${idx}`}
+                            className="p-3.5 rounded-xl bg-white/90 dark:bg-slate-900/80 border border-sky-200 dark:border-sky-800/70 flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <a
+                                href={viewHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="block text-xs font-bold text-navy-900 dark:text-white truncate hover:text-sky-600 dark:hover:text-sky-400"
+                              >
+                                {file.name}
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => openInlineFolder(folder.id)}
+                                className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 hover:underline text-left max-w-full"
+                              >
+                                <Folder className="w-3 h-3 shrink-0" />
+                                <span className="truncate">{folder.judul}</span>
+                              </button>
+                            </div>
+                            <div className="inline-flex items-center gap-1.5 shrink-0">
+                              <a
+                                href={viewHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Lihat di Google Drive"
+                                className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white"
+                              >
+                                <ExternalLink className="w-4 h-4" />
+                              </a>
+                              <a
+                                href={downloadHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() =>
+                                  showToast(`Mengunduh ${file.name}...`)
+                                }
+                                title="Download File"
+                                className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white"
+                              >
+                                <Download className="w-4 h-4" />
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* Direktori Folder Google Drive: List pada Mode Desktop & Kartu pada Mode Mobile */}
                 <div id="drive-folders-grid" className="mt-6">
                   {filteredDriveFolders.length === 0 ? (
-                    <div className="py-12 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/30">
-                      <p className="text-sm font-bold text-navy-900 dark:text-white">
-                        Folder Hasil Ujian Tidak Ditemukan
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        Ubah filter tahun ajaran, semester, jenis ujian, atau
-                        kata kunci pencarian.
-                      </p>
+                    <div className="py-12 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/30 space-y-3">
+                      <div>
+                        <p className="text-sm font-bold text-navy-900 dark:text-white">
+                          Folder Hasil Ujian Tidak Ditemukan
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                          Ubah filter tahun ajaran, semester, jenis ujian, atau
+                          kata kunci pencarian.
+                        </p>
+                      </div>
+                      {(filterDriveSearch ||
+                        filterDriveTahun !== 'ALL' ||
+                        filterDriveSemester !== 'ALL' ||
+                        filterDriveJenis !== 'ALL') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFilterDriveSearch('');
+                            setFilterDriveTahun('ALL');
+                            setFilterDriveSemester('ALL');
+                            setFilterDriveJenis('ALL');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          Reset Pencarian & Filter
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <>
@@ -3299,6 +3605,44 @@ export default function App() {
                   )
                 ) : (
                   <>
+                    <div className="relative max-w-md">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        id="inline-drive-search"
+                        value={inlineFileSearch}
+                        onChange={(e) => setInlineFileSearch(e.target.value)}
+                        placeholder="Cari nama file di dalam folder ini..."
+                        className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      />
+                      {inlineFileSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setInlineFileSearch('')}
+                          aria-label="Hapus pencarian file"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    {filteredInlineFolderFiles.length === 0 ? (
+                      <div className="py-10 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/30 space-y-2.5">
+                        <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">
+                          File dengan kata kunci &quot;{inlineFileSearch}&quot; tidak ditemukan di folder ini.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setInlineFileSearch('')}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-colors"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          Tampilkan Semua File
+                        </button>
+                      </div>
+                    ) : (
+                      <>
                     <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
                       <table className="w-full text-left border-collapse">
                         <thead>
@@ -3311,7 +3655,7 @@ export default function App() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/70 dark:bg-slate-900/50">
-                          {activeInlineFolderFiles.map((file, idx) => {
+                          {filteredInlineFolderFiles.map((file, idx) => {
                             const viewHref =
                               file.webViewLink || activeInlineFolder.url;
                             const idMatch = viewHref.match(
@@ -3390,7 +3734,7 @@ export default function App() {
                     </div>
 
                     <div className="md:hidden space-y-2.5">
-                      {activeInlineFolderFiles.map((file, idx) => {
+                      {filteredInlineFolderFiles.map((file, idx) => {
                         const viewHref =
                           file.webViewLink || activeInlineFolder.url;
                         const idMatch = viewHref.match(
@@ -3453,6 +3797,8 @@ export default function App() {
                         );
                       })}
                     </div>
+                      </>
+                    )}
                   </>
                 )}
               </div>
