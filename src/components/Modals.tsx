@@ -9,7 +9,6 @@ import {
   DriveFolderItem,
   DriveFileItem,
 } from '../data/defaultData';
-import { GoogleSignInButton } from './GoogleSignInButton';
 import { getDriveAccessToken, signInWithGoogleAndGetToken } from '../firebase';
 import {
   fetchDriveFolderFiles,
@@ -20,14 +19,13 @@ interface AdminLoginModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
-  onGoogleLogin: () => Promise<void>;
+  onGoogleLogin?: () => Promise<void>;
 }
 
 export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
-  onGoogleLogin,
 }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -35,14 +33,12 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   const [errorText, setErrorText] = useState(
     'Username atau password tidak sesuai. Silakan periksa kembali.'
   );
-  const [isLoadingGoogle, setIsLoadingGoogle] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setUsername('');
       setPassword('');
       setHasError(false);
-      setIsLoadingGoogle(false);
     }
   }, [isOpen]);
 
@@ -57,23 +53,6 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
         'Username atau password tidak sesuai. Silakan periksa kembali.'
       );
       setHasError(true);
-    }
-  };
-
-  const handleGoogleClick = async () => {
-    setHasError(false);
-    setIsLoadingGoogle(true);
-    try {
-      await onGoogleLogin();
-    } catch (err) {
-      setErrorText(
-        err instanceof Error
-          ? err.message
-          : 'Gagal masuk dengan akun Google.'
-      );
-      setHasError(true);
-    } finally {
-      setIsLoadingGoogle(false);
     }
   };
 
@@ -97,15 +76,6 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
           </button>
         </div>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <div>
-            <GoogleSignInButton
-              onClick={handleGoogleClick}
-              disabled={isLoadingGoogle}
-              label="Masuk dengan Google (Firestore & Drive)"
-              loadingLabel="Menghubungkan ke Google..."
-              className="w-full"
-            />
-          </div>
           {hasError && (
             <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300">
               {errorText}
