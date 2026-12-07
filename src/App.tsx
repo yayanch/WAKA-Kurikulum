@@ -1692,108 +1692,188 @@ export default function App() {
               </div>
             )}
 
-            <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white text-xs uppercase tracking-wider">
-                    <th className="py-3.5 px-4">Tanggal / Waktu</th>
-                    <th className="py-3.5 px-4">Semester</th>
-                    <th className="py-3.5 px-4">Agenda Kegiatan Akademik</th>
-                    <th className="py-3.5 px-4">Kategori</th>
-                    <th className="py-3.5 px-4">Keterangan / Sasaran</th>
-                    {isAdminLoggedIn && (
-                      <th
-                        id="kalender-admin-col-header"
-                        className="py-3.5 px-4 text-right"
+            {/* Daftar Kalender Akademik: Tabel pada Mode Desktop & Kartu pada Mode Mobile */}
+            <div className="mt-5">
+              {filteredKalender.length === 0 ? (
+                <div className="py-10 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/30">
+                  <p className="text-sm font-bold text-navy-900 dark:text-white">
+                    Agenda Kalender Akademik Tidak Ditemukan
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Tidak ada agenda kalender akademik yang sesuai dengan filter
+                    semester atau kategori yang dipilih.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Desktop Table */}
+                  <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white text-xs uppercase tracking-wider">
+                          <th className="py-3.5 px-4">Tanggal / Waktu</th>
+                          <th className="py-3.5 px-4">Semester</th>
+                          <th className="py-3.5 px-4">
+                            Agenda Kegiatan Akademik
+                          </th>
+                          <th className="py-3.5 px-4">Kategori</th>
+                          <th className="py-3.5 px-4">Keterangan / Sasaran</th>
+                          {isAdminLoggedIn && (
+                            <th
+                              id="kalender-admin-col-header"
+                              className="py-3.5 px-4 text-right"
+                            >
+                              Aksi
+                            </th>
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody
+                        id="kalender-table-body"
+                        className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/60 dark:bg-slate-900/40"
                       >
-                        Aksi
-                      </th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody
-                  id="kalender-table-body"
-                  className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/60 dark:bg-slate-900/40"
-                >
-                  {filteredKalender.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={isAdminLoggedIn ? 6 : 5}
-                        className="py-8 px-4 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400"
-                      >
-                        Tidak ada agenda kalender akademik yang sesuai dengan
-                        filter semester atau kategori yang dipilih.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredKalender.map((item) => (
-                      <tr
-                        key={item.originalIndex}
-                        className="hover:bg-sky-50/60 dark:hover:bg-slate-800/60 transition-colors"
-                      >
-                        <td className="py-3.5 px-4 font-bold text-navy-900 dark:text-white whitespace-nowrap">
-                          {item.tanggal}
-                        </td>
-                        <td className="py-3.5 px-4 text-xs font-semibold">
-                          {item.semester}
-                        </td>
-                        <td className="py-3.5 px-4 font-semibold">
-                          {item.agenda}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <span
-                            className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                              katColors[item.kategori] ||
-                              'bg-slate-200 text-slate-800'
-                            }`}
+                        {filteredKalender.map((item) => (
+                          <tr
+                            key={item.originalIndex}
+                            className="hover:bg-sky-50/60 dark:hover:bg-slate-800/60 transition-colors"
                           >
-                            {item.kategori}
+                            <td className="py-3.5 px-4 font-bold text-navy-900 dark:text-white whitespace-nowrap">
+                              {item.tanggal}
+                            </td>
+                            <td className="py-3.5 px-4 text-xs font-semibold">
+                              {item.semester}
+                            </td>
+                            <td className="py-3.5 px-4 font-semibold">
+                              {item.agenda}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span
+                                className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                                  katColors[item.kategori] ||
+                                  'bg-slate-200 text-slate-800'
+                                }`}
+                              >
+                                {item.kategori}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300">
+                              {item.keterangan}
+                            </td>
+                            {isAdminLoggedIn && (
+                              <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setKalenderEditIndex(item.originalIndex);
+                                      setKalenderModalOpen(true);
+                                    }}
+                                    title="Edit Agenda"
+                                    className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 transition-colors"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const next = kalenderAkademikData.filter(
+                                        (_, idx) => idx !== item.originalIndex
+                                      );
+                                      updateKalenderData(
+                                        next,
+                                        'Edit Manual Admin Kurikulum'
+                                      );
+                                      showToast(
+                                        'Agenda kalender akademik dihapus.'
+                                      );
+                                    }}
+                                    title="Hapus Agenda"
+                                    className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Mobile Cards */}
+                  <div className="md:hidden space-y-3">
+                    {filteredKalender.map((item) => (
+                      <div
+                        key={item.originalIndex}
+                        className="p-4 rounded-2xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 shadow-sm space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                                katColors[item.kategori] ||
+                                'bg-slate-200 text-slate-800'
+                              }`}
+                            >
+                              {item.kategori}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                              Semester {item.semester}
+                            </span>
+                          </div>
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-sky-700 dark:text-sky-400">
+                            <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+                            {item.tanggal}
                           </span>
-                        </td>
-                        <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300">
-                          {item.keterangan}
-                        </td>
+                        </div>
+
+                        <div>
+                          <h3 className="text-sm font-bold text-navy-900 dark:text-white leading-snug">
+                            {item.agenda}
+                          </h3>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                            {item.keterangan}
+                          </p>
+                        </div>
+
                         {isAdminLoggedIn && (
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setKalenderEditIndex(item.originalIndex);
-                                  setKalenderModalOpen(true);
-                                }}
-                                title="Edit Agenda"
-                                className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 transition-colors"
-                              >
-                                <Edit3 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const next = kalenderAkademikData.filter(
-                                    (_, idx) => idx !== item.originalIndex
-                                  );
-                                  updateKalenderData(
-                                    next,
-                                    'Edit Manual Admin Kurikulum'
-                                  );
-                                  showToast(
-                                    'Agenda kalender akademik dihapus.'
-                                  );
-                                }}
-                                title="Hapus Agenda"
-                                className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
+                          <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setKalenderEditIndex(item.originalIndex);
+                                setKalenderModalOpen(true);
+                              }}
+                              title="Edit Agenda"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-900/50 dark:text-amber-300 text-[11px] font-bold transition-colors"
+                            >
+                              <Edit3 className="w-3 h-3" /> Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = kalenderAkademikData.filter(
+                                  (_, idx) => idx !== item.originalIndex
+                                );
+                                updateKalenderData(
+                                  next,
+                                  'Edit Manual Admin Kurikulum'
+                                );
+                                showToast('Agenda kalender akademik dihapus.');
+                              }}
+                              title="Hapus Agenda"
+                              className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         )}
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </section>
