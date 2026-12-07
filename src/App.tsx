@@ -1316,12 +1316,12 @@ export default function App() {
             })}
           </nav>
 
-          {/* Bar Navigasi Mobile */}
+          {/* Bar Navigasi Mobile (Aksi Cepat Kotak Kecil) */}
           <nav
             id="mobile-nav"
             className={`${
-              mobileMenuOpen ? 'flex' : 'hidden'
-            } lg:hidden pb-4 pt-2 border-t border-white/15 flex-col gap-1.5`}
+              mobileMenuOpen ? 'grid' : 'hidden'
+            } lg:hidden pb-4 pt-3 border-t border-white/15 grid-cols-3 sm:grid-cols-4 gap-2`}
           >
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -1335,13 +1335,14 @@ export default function App() {
                     e.preventDefault();
                     switchTab(item.id);
                   }}
-                  className={`nav-btn w-full text-left inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs ${
+                  className={`nav-btn p-2.5 rounded-xl flex flex-col items-center justify-center text-center gap-1.5 text-[11px] leading-tight transition-all ${
                     isTarget
-                      ? 'nav-active text-white font-semibold'
-                      : 'text-blue-100 font-medium hover:bg-white/15'
+                      ? 'nav-active text-white font-bold shadow-sm'
+                      : 'bg-white/10 text-blue-100 font-medium hover:bg-white/20 hover:text-white'
                   }`}
                 >
-                  <Icon className="w-4 h-4" /> {item.label}
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="line-clamp-2">{item.label}</span>
                 </a>
               );
             })}
@@ -1421,8 +1422,135 @@ export default function App() {
             </div>
           </div>
 
-          {/* Grid Menu Utama Beranda */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {/* Aksi Cepat Kotak Kecil (Mode Mobile) */}
+          <div className="md:hidden space-y-2.5">
+            <div className="flex items-center justify-between px-0.5">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Aksi Cepat
+              </h3>
+              <span className="text-[11px] font-semibold text-sky-600 dark:text-sky-400">
+                TA {globalTahunAjaran}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2.5">
+              <a
+                href={TAB_PATHS.kalender}
+                onClick={(e) => {
+                  e.preventDefault();
+                  switchTab('kalender');
+                }}
+                className="cursor-pointer glass-card rounded-2xl aspect-square min-h-[104px] p-2.5 shadow-sm active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
+              >
+                <div className="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                  <CalendarDays className="w-5 h-5" />
+                </div>
+                <span className="text-[11px] font-bold text-navy-900 dark:text-white leading-tight line-clamp-2">
+                  Kalender Akademik
+                </span>
+                <span className="text-[10px] font-semibold text-sky-600 dark:text-sky-400 leading-none">
+                  {kalenderAkademikData.length} Agenda
+                </span>
+              </a>
+
+              <a
+                href={TAB_PATHS.jadwal}
+                onClick={(e) => {
+                  e.preventDefault();
+                  switchTab('jadwal');
+                }}
+                className="cursor-pointer glass-card rounded-2xl aspect-square min-h-[104px] p-2.5 shadow-sm active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
+              >
+                <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                  <Clock className="w-5 h-5" />
+                </div>
+                <span className="text-[11px] font-bold text-navy-900 dark:text-white leading-tight line-clamp-2">
+                  Jadwal Pelajaran
+                </span>
+                <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 leading-none">
+                  {jadwalPelajaranData.length} Jadwal
+                </span>
+              </a>
+
+              <a
+                href={TAB_PATHS.staff}
+                onClick={(e) => {
+                  e.preventDefault();
+                  switchTab('staff');
+                }}
+                className="cursor-pointer glass-card rounded-2xl aspect-square min-h-[104px] p-2.5 shadow-sm active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
+              >
+                <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <UserCog className="w-5 h-5" />
+                </div>
+                <span className="text-[11px] font-bold text-navy-900 dark:text-white leading-tight line-clamp-2">
+                  Staff Pengajar
+                </span>
+                <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 leading-none">
+                  {staffPengajarData.length} Guru
+                </span>
+              </a>
+
+              <a
+                href={TAB_PATHS.nilai}
+                onClick={(e) => {
+                  e.preventDefault();
+                  switchTab('nilai');
+                }}
+                className="cursor-pointer rounded-2xl aspect-square min-h-[104px] p-2.5 bg-gradient-to-br from-[#1E40AF] to-[#2563EB] text-white shadow-md active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
+              >
+                <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 text-white flex items-center justify-center shrink-0">
+                  <FolderOpen className="w-5 h-5" />
+                </div>
+                <span className="text-[11px] font-bold text-white leading-tight line-clamp-2">
+                  Hasil Ujian
+                </span>
+                <span className="text-[10px] font-semibold text-blue-100 leading-none">
+                  {driveFolders.length} Folder
+                </span>
+              </a>
+
+              <a
+                href={TAB_PATHS.dokumen}
+                onClick={(e) => {
+                  e.preventDefault();
+                  switchTab('dokumen');
+                }}
+                className="cursor-pointer glass-card rounded-2xl aspect-square min-h-[104px] p-2.5 shadow-sm active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
+              >
+                <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <span className="text-[11px] font-bold text-navy-900 dark:text-white leading-tight line-clamp-2">
+                  Dokumen Kurikulum
+                </span>
+                <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 leading-none">
+                  {dokumenKurikulumData.length} Dokumen
+                </span>
+              </a>
+
+              <a
+                href={TAB_PATHS.walikelas}
+                onClick={(e) => {
+                  e.preventDefault();
+                  switchTab('walikelas');
+                }}
+                className="cursor-pointer glass-card rounded-2xl aspect-square min-h-[104px] p-2.5 shadow-sm active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
+              >
+                <div className="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                  <Users className="w-5 h-5" />
+                </div>
+                <span className="text-[11px] font-bold text-navy-900 dark:text-white leading-tight line-clamp-2">
+                  Wali Kelas
+                </span>
+                <span className="text-[10px] font-semibold text-purple-700 dark:text-purple-400 leading-none">
+                  {waliKelasData.length} Rombel
+                </span>
+              </a>
+            </div>
+          </div>
+
+          {/* Grid Menu Utama Beranda (Mode Desktop / Tablet) */}
+          <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-5">
             <a
               href={TAB_PATHS.kalender}
               onClick={(e) => {
