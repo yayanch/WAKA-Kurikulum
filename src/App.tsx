@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  ShieldCheck,
+  LogIn,
   LogOut,
   Moon,
   Sun,
@@ -1128,10 +1128,12 @@ export default function App() {
                   type="button"
                   id="btn-admin-login"
                   onClick={() => setAdminLoginModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/95 hover:bg-white text-blue-800 text-xs sm:text-sm font-bold shadow-sm transition-all"
+                  title="Login Admin"
+                  aria-label="Login Admin"
+                  className="inline-flex items-center justify-center gap-1.5 p-2.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/95 hover:bg-white text-blue-800 text-xs sm:text-sm font-bold shadow-sm transition-all"
                 >
-                  <ShieldCheck className="w-4 h-4 text-blue-700" />
-                  <span>Login</span>
+                  <LogIn className="w-4 h-4 text-blue-700" />
+                  <span className="hidden sm:inline">Login</span>
                 </button>
               ) : (
                 <div
