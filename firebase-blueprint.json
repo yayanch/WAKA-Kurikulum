@@ -1,0 +1,102 @@
+{
+  "entities": {
+    "CurriculumModule": {
+      "title": "CurriculumModule",
+      "description": "Stores the dataset and source metadata for a specific curriculum module (kalender, jadwal, staff, dokumen, walikelas, drive).",
+      "type": "object",
+      "properties": {
+        "moduleId": {
+          "type": "string",
+          "description": "Identifier of the curriculum module.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceLabel": {
+          "type": "string",
+          "description": "Active data source description (e.g. Excel filename or manual edit).",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "visibility": {
+          "type": "string",
+          "description": "Access visibility state of the curriculum module.",
+          "enum": ["public"],
+          "minLength": 6,
+          "maxLength": 16
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded array of module records (agenda, schedule, teachers, documents, homeroom teachers, or exam folders)."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "UID of the administrator who last created or modified this module.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the module document was initialized."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the module document was last updated."
+        }
+      },
+      "required": [
+        "moduleId",
+        "sourceLabel",
+        "visibility",
+        "items",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted administrator registry entry keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Administrative role identifier.",
+          "enum": ["waka_kurikulum"],
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the admin record was created."
+        }
+      },
+      "required": ["uid", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/curriculum_modules/{moduleId}": {
+      "schema": {
+        "$ref": "#/entities/CurriculumModule"
+      },
+      "description": "Publicly readable curriculum modules managed exclusively by verified Waka Kurikulum administrators."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Administrator role registry restricted to verified administrators."
+    }
+  }
+}

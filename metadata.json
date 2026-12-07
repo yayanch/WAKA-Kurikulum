@@ -1,0 +1,6 @@
+{
+  "name": "Portal Akademik & Kurikulum SMKN 6 Garut",
+  "description": "Sistem Informasi dan Dokumentasi Akademik Waka Kurikulum SMKN 6 Garut untuk pengelolaan kalender akademik, jadwal pelajaran, staff pengajar, wali kelas, dokumen kurikulum, dan direktori hasil ujian.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

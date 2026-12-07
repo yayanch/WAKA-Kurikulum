@@ -1,0 +1,1470 @@
+import React, { useState, useEffect } from 'react';
+import { ShieldCheck, X, Trash2, RefreshCw } from 'lucide-react';
+import {
+  KalenderItem,
+  JadwalItem,
+  StaffItem,
+  DokumenItem,
+  WaliKelasItem,
+  DriveFolderItem,
+  DriveFileItem,
+} from '../data/defaultData';
+import { GoogleSignInButton } from './GoogleSignInButton';
+import { getDriveAccessToken, signInWithGoogleAndGetToken } from '../firebase';
+import { fetchDriveFolderFiles } from '../utils/googleDrive';
+
+interface AdminLoginModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+  onGoogleLogin: () => Promise<void>;
+}
+
+export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
+  isOpen,
+  onClose,
+  onSuccess,
+  onGoogleLogin,
+}) => {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [hasError, setHasError] = useState(false);
+  const [errorText, setErrorText] = useState(
+    'Username atau password tidak sesuai. Silakan periksa kembali.'
+  );
+  const [isLoadingGoogle, setIsLoadingGoogle] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setUsername('');
+      setPassword('');
+      setHasError(false);
+      setIsLoadingGoogle(false);
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (username.trim() === 'admin' && password.trim() === 'admin123') {
+      onSuccess();
+    } else {
+      setErrorText(
+        'Username atau password tidak sesuai. Silakan periksa kembali.'
+      );
+      setHasError(true);
+    }
+  };
+
+  const handleGoogleClick = async () => {
+    setHasError(false);
+    setIsLoadingGoogle(true);
+    try {
+      await onGoogleLogin();
+    } catch (err) {
+      setErrorText(
+        err instanceof Error
+          ? err.message
+          : 'Gagal masuk dengan akun Google.'
+      );
+      setHasError(true);
+    } finally {
+      setIsLoadingGoogle(false);
+    }
+  };
+
+  return (
+    <div
+      id="admin-login-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
+    >
+      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-blue-100" />
+            <h3 className="text-base font-bold">Login Akun Admin Kurikulum</h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-white/15 text-blue-100 hover:text-white"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <div>
+            <GoogleSignInButton
+              onClick={handleGoogleClick}
+              disabled={isLoadingGoogle}
+              label="Masuk dengan Google (Firestore & Drive)"
+              loadingLabel="Menghubungkan ke Google..."
+              className="w-full"
+            />
+          </div>
+          {hasError && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300">
+              {errorText}
+            </div>
+          )}
+          <div>
+            <label
+              htmlFor="admin-username"
+              className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+            >
+              Username Admin
+            </label>
+            <input
+              type="text"
+              id="admin-username"
+              required
+              autoComplete="username"
+              maxLength={64}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Masukkan username..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="admin-password"
+              className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+            >
+              Password
+            </label>
+            <input
+              type="password"
+              id="admin-password"
+              required
+              autoComplete="current-password"
+              maxLength={64}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Masukkan password..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm"
+            >
+              Masuk sebagai Admin
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+interface DeleteConfirmModalProps {
+  isOpen: boolean;
+  description: string;
+  onClose: () => void;
+  onConfirm: () => void;
+}
+
+export const DeleteConfirmModal: React.FC<DeleteConfirmModalProps> = ({
+  isOpen,
+  description,
+  onClose,
+  onConfirm,
+}) => {
+  if (!isOpen) return null;
+
+  return (
+    <div
+      id="delete-confirm-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
+    >
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden">
+        <div className="p-5 space-y-3">
+          <div className="w-11 h-11 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+            <Trash2 className="w-5 h-5" />
+          </div>
+          <h3 className="text-base font-bold text-navy-900 dark:text-white">
+            Hapus Tautan Folder Drive?
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            {description}
+          </p>
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={onConfirm}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+            >
+              Ya, Hapus
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface KalenderModalProps {
+  isOpen: boolean;
+  initialData: KalenderItem | null;
+  onClose: () => void;
+  onSave: (item: KalenderItem) => void;
+}
+
+export const KalenderModal: React.FC<KalenderModalProps> = ({
+  isOpen,
+  initialData,
+  onClose,
+  onSave,
+}) => {
+  const [tanggal, setTanggal] = useState('');
+  const [semester, setSemester] = useState<'Ganjil' | 'Genap'>('Ganjil');
+  const [agenda, setAgenda] = useState('');
+  const [kategori, setKategori] = useState<
+    'KBM' | 'Penilaian' | 'Rapor' | 'Libur'
+  >('KBM');
+  const [keterangan, setKeterangan] = useState('');
+
+  useEffect(() => {
+    if (initialData) {
+      setTanggal(initialData.tanggal);
+      setSemester(initialData.semester);
+      setAgenda(initialData.agenda);
+      setKategori(initialData.kategori);
+      setKeterangan(initialData.keterangan);
+    } else {
+      setTanggal('');
+      setSemester('Ganjil');
+      setAgenda('');
+      setKategori('KBM');
+      setKeterangan('');
+    }
+  }, [initialData, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave({
+      tanggal: tanggal.trim().slice(0, 120),
+      semester,
+      agenda: agenda.trim().slice(0, 256),
+      kategori,
+      keterangan: keterangan.trim().slice(0, 300),
+    });
+  };
+
+  return (
+    <div
+      id="kalender-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
+    >
+      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between">
+          <h3 className="text-base font-bold">
+            {initialData
+              ? 'Edit Agenda Kalender Akademik'
+              : 'Tambah Agenda Kalender Akademik'}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-white/15 text-blue-100 hover:text-white"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Tanggal / Rentang Waktu
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={120}
+                value={tanggal}
+                onChange={(e) => setTanggal(e.target.value)}
+                placeholder="Contoh: 21 - 26 Sept 2026"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Semester
+              </label>
+              <select
+                value={semester}
+                onChange={(e) =>
+                  setSemester(e.target.value as 'Ganjil' | 'Genap')
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+              >
+                <option value="Ganjil">Semester Ganjil</option>
+                <option value="Genap">Semester Genap</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Agenda Kegiatan Akademik
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={256}
+              value={agenda}
+              onChange={(e) => setAgenda(e.target.value)}
+              placeholder="Contoh: Sumatif Tengah Semester (STS) Ganjil"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Kategori
+            </label>
+            <select
+              value={kategori}
+              onChange={(e) =>
+                setKategori(
+                  e.target.value as 'KBM' | 'Penilaian' | 'Rapor' | 'Libur'
+                )
+              }
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+            >
+              <option value="KBM">KBM (Hari Efektif & KBM)</option>
+              <option value="Penilaian">Penilaian (Asesmen / Ujian)</option>
+              <option value="Rapor">Rapor (Pengolahan & Rapor)</option>
+              <option value="Libur">Libur (Libur Akademik)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Keterangan / Sasaran
+            </label>
+            <textarea
+              rows={2}
+              required
+              maxLength={300}
+              value={keterangan}
+              onChange={(e) => setKeterangan(e.target.value)}
+              placeholder="Keterangan kegiatan atau kelas sasaran..."
+              className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm"
+            >
+              Simpan Agenda
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+interface JadwalModalProps {
+  isOpen: boolean;
+  initialData: JadwalItem | null;
+  onClose: () => void;
+  onSave: (item: JadwalItem) => void;
+}
+
+export const JadwalModal: React.FC<JadwalModalProps> = ({
+  isOpen,
+  initialData,
+  onClose,
+  onSave,
+}) => {
+  const [hari, setHari] = useState<JadwalItem['hari']>('Senin');
+  const [jam, setJam] = useState('');
+  const [kelas, setKelas] = useState('');
+  const [ruang, setRuang] = useState('');
+  const [mapel, setMapel] = useState('');
+  const [guru, setGuru] = useState('');
+
+  useEffect(() => {
+    if (initialData) {
+      setHari(initialData.hari);
+      setJam(initialData.jam);
+      setKelas(initialData.kelas);
+      setRuang(initialData.ruang);
+      setMapel(initialData.mapel);
+      setGuru(initialData.guru);
+    } else {
+      setHari('Senin');
+      setJam('');
+      setKelas('');
+      setRuang('');
+      setMapel('');
+      setGuru('');
+    }
+  }, [initialData, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave({
+      hari,
+      jam: jam.trim().slice(0, 80),
+      kelas: kelas.trim().slice(0, 64),
+      ruang: ruang.trim().slice(0, 80),
+      mapel: mapel.trim().slice(0, 128),
+      guru: guru.trim().slice(0, 128),
+    });
+  };
+
+  return (
+    <div
+      id="jadwal-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
+    >
+      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between">
+          <h3 className="text-base font-bold">
+            {initialData ? 'Edit Jadwal Pelajaran' : 'Tambah Jadwal Pelajaran'}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-white/15 text-blue-100 hover:text-white"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Hari
+              </label>
+              <select
+                value={hari}
+                onChange={(e) => setHari(e.target.value as JadwalItem['hari'])}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+              >
+                <option value="Senin">Senin</option>
+                <option value="Selasa">Selasa</option>
+                <option value="Rabu">Rabu</option>
+                <option value="Kamis">Kamis</option>
+                <option value="Jumat">Jumat</option>
+                <option value="Sabtu">Sabtu</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Jam Ke- / Waktu
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={80}
+                value={jam}
+                onChange={(e) => setJam(e.target.value)}
+                placeholder="Contoh: 1 - 3 (07.15 - 09.30)"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Kelas / Rombel
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={64}
+                value={kelas}
+                onChange={(e) => setKelas(e.target.value)}
+                placeholder="Contoh: XI TKJ 1"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Ruang / Laboratorium
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={80}
+                value={ruang}
+                onChange={(e) => setRuang(e.target.value)}
+                placeholder="Contoh: Lab. Jaringan 1"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Mata Pelajaran
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={128}
+              value={mapel}
+              onChange={(e) => setMapel(e.target.value)}
+              placeholder="Contoh: Administrasi Sistem Jaringan"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Guru Pengampu
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={128}
+              value={guru}
+              onChange={(e) => setGuru(e.target.value)}
+              placeholder="Contoh: Budi Santoso, S.Kom."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+            />
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm"
+            >
+              Simpan Jadwal
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+interface StaffModalProps {
+  isOpen: boolean;
+  initialData: StaffItem | null;
+  nextCode: string;
+  onClose: () => void;
+  onSave: (item: StaffItem) => void;
+}
+
+export const StaffModal: React.FC<StaffModalProps> = ({
+  isOpen,
+  initialData,
+  nextCode,
+  onClose,
+  onSave,
+}) => {
+  const [kode, setKode] = useState('');
+  const [nip, setNip] = useState('');
+  const [nama, setNama] = useState('');
+  const [jabatan, setJabatan] = useState('');
+  const [mapel, setMapel] = useState('');
+  const [rombel, setRombel] = useState('');
+
+  useEffect(() => {
+    if (initialData) {
+      setKode(initialData.kode);
+      setNip(initialData.nip);
+      setNama(initialData.nama);
+      setJabatan(initialData.jabatan);
+      setMapel(initialData.mapel);
+      setRombel(initialData.rombel);
+    } else {
+      setKode(nextCode);
+      setNip('');
+      setNama('');
+      setJabatan('');
+      setMapel('');
+      setRombel('');
+    }
+  }, [initialData, nextCode, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave({
+      kode: kode.trim().slice(0, 32),
+      nip: nip.trim().slice(0, 64),
+      nama: nama.trim().slice(0, 128),
+      jabatan: jabatan.trim().slice(0, 128),
+      mapel: mapel.trim().slice(0, 128),
+      rombel: rombel.trim().slice(0, 128),
+    });
+  };
+
+  return (
+    <div
+      id="staff-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
+    >
+      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between">
+          <h3 className="text-base font-bold">
+            {initialData
+              ? 'Edit Data Staff Pengajar'
+              : 'Tambah Data Staff Pengajar'}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-white/15 text-blue-100 hover:text-white"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Kode Guru
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={32}
+                value={kode}
+                onChange={(e) => setKode(e.target.value)}
+                placeholder="Contoh: GR-09"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                NIP / NUPTK
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={64}
+                value={nip}
+                onChange={(e) => setNip(e.target.value)}
+                placeholder="Contoh: 19890101 201903 1 004"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-mono focus:ring-2 focus:ring-amber-500 outline-none"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Nama Lengkap & Gelar
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={128}
+              value={nama}
+              onChange={(e) => setNama(e.target.value)}
+              placeholder="Contoh: Rina Marlina, S.Pd., M.Pd."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Jabatan / Tugas Tambahan
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={128}
+              value={jabatan}
+              onChange={(e) => setJabatan(e.target.value)}
+              placeholder="Contoh: Wali Kelas X RPL 1 / Guru Mapel"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Mata Pelajaran Diampu
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={128}
+                value={mapel}
+                onChange={(e) => setMapel(e.target.value)}
+                placeholder="Contoh: Dasar Pemrograman"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Rombel / Kelas Ajar
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={128}
+                value={rombel}
+                onChange={(e) => setRombel(e.target.value)}
+                placeholder="Contoh: X & XI RPL"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+              />
+            </div>
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-950 text-xs font-bold shadow-sm"
+            >
+              Simpan Data Guru
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+interface DokumenModalProps {
+  isOpen: boolean;
+  initialData: DokumenItem | null;
+  nextCode: string;
+  onClose: () => void;
+  onSave: (item: DokumenItem) => void;
+}
+
+export const DokumenModal: React.FC<DokumenModalProps> = ({
+  isOpen,
+  initialData,
+  nextCode,
+  onClose,
+  onSave,
+}) => {
+  const [kode, setKode] = useState('');
+  const [kategori, setKategori] = useState<DokumenItem['kategori']>('Kurikulum');
+  const [judul, setJudul] = useState('');
+  const [tanggal, setTanggal] = useState('');
+  const [ukuran, setUkuran] = useState('');
+  const [url, setUrl] = useState('');
+
+  useEffect(() => {
+    if (initialData) {
+      setKode(initialData.kode);
+      setKategori(initialData.kategori);
+      setJudul(initialData.judul);
+      setTanggal(initialData.tanggal);
+      setUkuran(initialData.ukuran);
+      setUrl(initialData.url || '');
+    } else {
+      setKode(nextCode);
+      setKategori('Kurikulum');
+      setJudul('');
+      setTanggal(
+        new Date().toLocaleDateString('id-ID', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        })
+      );
+      setUkuran('');
+      setUrl('');
+    }
+  }, [initialData, nextCode, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave({
+      kode: kode.trim().slice(0, 32),
+      kategori,
+      judul: judul.trim().slice(0, 256),
+      tanggal: tanggal.trim().slice(0, 64),
+      ukuran: ukuran.trim().slice(0, 64),
+      url: url.trim().slice(0, 512),
+    });
+  };
+
+  return (
+    <div
+      id="dokumen-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
+    >
+      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between">
+          <h3 className="text-base font-bold">
+            {initialData
+              ? 'Edit Dokumen Kurikulum'
+              : 'Tambah Dokumen Kurikulum'}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-white/15 text-blue-100 hover:text-white"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Kode Dokumen
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={32}
+                value={kode}
+                onChange={(e) => setKode(e.target.value)}
+                placeholder="Contoh: KSP-2027"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Kategori Dokumen
+              </label>
+              <select
+                value={kategori}
+                onChange={(e) =>
+                  setKategori(e.target.value as DokumenItem['kategori'])
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+              >
+                <option value="Kurikulum">Kurikulum Satuan (KSP)</option>
+                <option value="SK & Regulasi">SK & Regulasi Akademik</option>
+                <option value="Perangkat Ajar">CP, ATP & Modul Ajar</option>
+                <option value="Asesmen">Panduan Asesmen & Rapor</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Judul Dokumen Kurikulum
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={256}
+              value={judul}
+              onChange={(e) => setJudul(e.target.value)}
+              placeholder="Contoh: Kurikulum Satuan Pendidikan (KSP) SMKN 6 Garut"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Tanggal Terbit
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={64}
+                value={tanggal}
+                onChange={(e) => setTanggal(e.target.value)}
+                placeholder="Contoh: 07 Des 2026"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Ukuran & Format File
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={64}
+                value={ukuran}
+                onChange={(e) => setUkuran(e.target.value)}
+                placeholder="Contoh: 2.4 MB • PDF"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Tautan Unduhan / Google Drive (Opsional)
+            </label>
+            <input
+              type="url"
+              maxLength={512}
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://drive.google.com/..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-mono focus:ring-2 focus:ring-emerald-500 outline-none"
+            />
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
+            >
+              Simpan Dokumen
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+interface WaliKelasModalProps {
+  isOpen: boolean;
+  initialData: WaliKelasItem | null;
+  onClose: () => void;
+  onSave: (item: WaliKelasItem) => void;
+}
+
+export const WaliKelasModal: React.FC<WaliKelasModalProps> = ({
+  isOpen,
+  initialData,
+  onClose,
+  onSave,
+}) => {
+  const [kelas, setKelas] = useState('');
+  const [tingkat, setTingkat] = useState<'X' | 'XI' | 'XII'>('X');
+  const [nama, setNama] = useState('');
+  const [nip, setNip] = useState('');
+  const [siswa, setSiswa] = useState<string>('');
+  const [kontak, setKontak] = useState('');
+  const [statusRapor, setStatusRapor] = useState<
+    'Terverifikasi' | 'Proses Input'
+  >('Terverifikasi');
+
+  useEffect(() => {
+    if (initialData) {
+      setKelas(initialData.kelas);
+      setTingkat(initialData.tingkat);
+      setNama(initialData.nama);
+      setNip(initialData.nip);
+      setSiswa(String(initialData.siswa));
+      setKontak(initialData.kontak);
+      setStatusRapor(initialData.statusRapor);
+    } else {
+      setKelas('');
+      setTingkat('X');
+      setNama('');
+      setNip('');
+      setSiswa('');
+      setKontak('');
+      setStatusRapor('Terverifikasi');
+    }
+  }, [initialData, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave({
+      kelas: kelas.trim().slice(0, 64),
+      tingkat,
+      nama: nama.trim().slice(0, 128),
+      nip: nip.trim().slice(0, 64),
+      siswa: Number(siswa) || 0,
+      kontak: kontak.trim().slice(0, 64),
+      statusRapor,
+    });
+  };
+
+  return (
+    <div
+      id="walikelas-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
+    >
+      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between">
+          <h3 className="text-base font-bold">
+            {initialData ? 'Edit Data Wali Kelas' : 'Tambah Data Wali Kelas'}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-white/15 text-blue-100 hover:text-white"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Rombel / Nama Kelas
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={64}
+                value={kelas}
+                onChange={(e) => setKelas(e.target.value)}
+                placeholder="Contoh: X RPL 1"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-purple-500 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Tingkat Kelas
+              </label>
+              <select
+                value={tingkat}
+                onChange={(e) =>
+                  setTingkat(e.target.value as 'X' | 'XI' | 'XII')
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-purple-500 outline-none"
+              >
+                <option value="X">Kelas X</option>
+                <option value="XI">Kelas XI</option>
+                <option value="XII">Kelas XII</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Nama Wali Kelas & Gelar
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={128}
+              value={nama}
+              onChange={(e) => setNama(e.target.value)}
+              placeholder="Contoh: Rina Marlina, S.Pd."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-purple-500 outline-none"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                NIP / NUPTK
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={64}
+                value={nip}
+                onChange={(e) => setNip(e.target.value)}
+                placeholder="Contoh: 19900101 202012 2 005"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-mono focus:ring-2 focus:ring-purple-500 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Jumlah Siswa
+              </label>
+              <input
+                type="number"
+                required
+                min={1}
+                max={60}
+                placeholder="36"
+                value={siswa}
+                onChange={(e) => setSiswa(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-purple-500 outline-none"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Kontak Koordinasi
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={64}
+                value={kontak}
+                onChange={(e) => setKontak(e.target.value)}
+                placeholder="Contoh: 0812-3456-7890"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-purple-500 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Status e-Rapor
+              </label>
+              <select
+                value={statusRapor}
+                onChange={(e) =>
+                  setStatusRapor(
+                    e.target.value as 'Terverifikasi' | 'Proses Input'
+                  )
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-purple-500 outline-none"
+              >
+                <option value="Terverifikasi">Terverifikasi</option>
+                <option value="Proses Input">Proses Input</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-sm"
+            >
+              Simpan Wali Kelas
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+interface DriveFolderModalProps {
+  isOpen: boolean;
+  initialData: DriveFolderItem | null;
+  onClose: () => void;
+  onSave: (item: DriveFolderItem) => void;
+}
+
+export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
+  isOpen,
+  initialData,
+  onClose,
+  onSave,
+}) => {
+  const [judul, setJudul] = useState('');
+  const [jenis, setJenis] = useState<DriveFolderItem['jenis']>('SAS');
+  const [tahun, setTahun] = useState('TA 2026/2027');
+  const [semester, setSemester] = useState<'Ganjil' | 'Genap'>('Ganjil');
+  const [url, setUrl] = useState('');
+  const [filesText, setFilesText] = useState('');
+  const [fetchedFiles, setFetchedFiles] = useState<DriveFileItem[] | null>(
+    null
+  );
+  const [isFetchingDrive, setIsFetchingDrive] = useState(false);
+  const [driveSyncMsg, setDriveSyncMsg] = useState<string | null>(null);
+  const [keterangan, setKeterangan] = useState('');
+  const [urlError, setUrlError] = useState(false);
+
+  useEffect(() => {
+    setUrlError(false);
+    setDriveSyncMsg(null);
+    setFetchedFiles(null);
+    if (initialData) {
+      setJudul(initialData.judul);
+      setJenis(initialData.jenis);
+      setTahun(initialData.tahun);
+      setSemester(initialData.semester || 'Ganjil');
+      setUrl(initialData.url);
+      setFilesText((initialData.files || []).map((f) => f.name).join('\n'));
+      setKeterangan(initialData.keterangan);
+    } else {
+      setJudul('');
+      setJenis('SAS');
+      setTahun('TA 2026/2027');
+      setSemester('Ganjil');
+      setUrl('');
+      setFilesText('');
+      setKeterangan('');
+    }
+  }, [initialData, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleFetchFromDrive = async () => {
+    const trimmedUrl = url.trim();
+    if (!trimmedUrl.startsWith('http://') && !trimmedUrl.startsWith('https://')) {
+      setUrlError(true);
+      return;
+    }
+    setUrlError(false);
+    setDriveSyncMsg(null);
+    setIsFetchingDrive(true);
+    try {
+      let token = getDriveAccessToken();
+      if (!token) {
+        const res = await signInWithGoogleAndGetToken();
+        token = res.accessToken;
+      }
+      const files = await fetchDriveFolderFiles(trimmedUrl, token);
+      setFetchedFiles(files);
+      setFilesText(files.map((f) => f.name).join('\n'));
+      setDriveSyncMsg(
+        files.length > 0
+          ? `Berhasil mengambil ${files.length} file dari Google Drive.`
+          : 'Folder Google Drive ditemukan namun belum berisi file.'
+      );
+    } catch (err) {
+      setDriveSyncMsg(
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengambil daftar file dari Google Drive.'
+      );
+    } finally {
+      setIsFetchingDrive(false);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedUrl = url.trim().slice(0, 512);
+    if (
+      !trimmedUrl.startsWith('http://') &&
+      !trimmedUrl.startsWith('https://')
+    ) {
+      setUrlError(true);
+      return;
+    }
+
+    const parsedFiles: DriveFileItem[] = fetchedFiles
+      ? fetchedFiles.slice(0, 100)
+      : filesText
+          .split('\n')
+          .map((line) => line.trim().slice(0, 128))
+          .filter(Boolean)
+          .slice(0, 100)
+          .map((name) => {
+            const existing = initialData?.files?.find((f) => f.name === name);
+            if (existing) return existing;
+            return {
+              name,
+              type: name.toLowerCase().endsWith('.pdf')
+                ? 'PDF'
+                : 'Spreadsheet',
+              size: '-',
+              updated: 'Hari ini',
+            };
+          });
+
+    onSave({
+      id: initialData ? initialData.id : Date.now(),
+      judul: judul.trim().slice(0, 256),
+      jenis,
+      tahun,
+      semester,
+      kelas: '',
+      url: trimmedUrl,
+      keterangan: keterangan.trim().slice(0, 400),
+      files: parsedFiles,
+    });
+  };
+
+  return (
+    <div
+      id="drive-folder-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
+    >
+      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between">
+          <h3 className="text-base font-bold">
+            {initialData
+              ? 'Edit Folder Google Drive Hasil Ujian'
+              : 'Tambah Folder Google Drive Hasil Ujian'}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-white/15 text-blue-100 hover:text-white"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Judul Folder Ujian
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={256}
+              value={judul}
+              onChange={(e) => setJudul(e.target.value)}
+              placeholder="Contoh: Hasil SAS Ganjil Kelas XI & XII TKJ"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Jenis Ujian
+              </label>
+              <select
+                value={jenis}
+                onChange={(e) =>
+                  setJenis(e.target.value as DriveFolderItem['jenis'])
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+              >
+                <option value="SAS">SAS (Sumatif Akhir Semester)</option>
+                <option value="STS">STS (Sumatif Tengah Semester)</option>
+                <option value="UKK">UKK (Uji Kompetensi Keahlian)</option>
+                <option value="ABM">ABM (Asesmen Bakat Minat)</option>
+                <option value="TKA">TKA (Tes Kemampuan Akademik)</option>
+                <option value="Lainnya">Lainnya</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Tahun Ajaran
+              </label>
+              <select
+                value={tahun}
+                onChange={(e) => setTahun(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+              >
+                <option value="TA 2026/2027">TA 2026/2027</option>
+                <option value="TA 2025/2026">TA 2025/2026</option>
+                <option value="TA 2024/2025">TA 2024/2025</option>
+                <option value="TA 2023/2024">TA 2023/2024</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Semester
+              </label>
+              <select
+                value={semester}
+                onChange={(e) =>
+                  setSemester(e.target.value as 'Ganjil' | 'Genap')
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+              >
+                <option value="Ganjil">Semester Ganjil</option>
+                <option value="Genap">Semester Genap</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              URL Link Folder Google Drive
+            </label>
+            <input
+              type="url"
+              required
+              maxLength={512}
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://drive.google.com/drive/folders/..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-mono focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+            {urlError && (
+              <p className="text-[11px] font-semibold text-rose-600 mt-1">
+                Masukkan URL tautan yang valid (disarankan diawali
+                https://drive.google.com/...).
+              </p>
+            )}
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Daftar File di Dalam Folder (Otomatis dari Google Drive)
+              </label>
+              <button
+                type="button"
+                disabled={isFetchingDrive}
+                onClick={handleFetchFromDrive}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 dark:bg-sky-900/50 text-sky-800 dark:text-sky-300 text-[11px] font-bold disabled:opacity-60 transition-colors"
+              >
+                <RefreshCw
+                  className={`w-3 h-3 ${isFetchingDrive ? 'animate-spin' : ''}`}
+                />
+                {isFetchingDrive ? 'Mengambil...' : 'Ambil dari Google Drive'}
+              </button>
+            </div>
+            <textarea
+              rows={3}
+              maxLength={2000}
+              value={filesText}
+              onChange={(e) => {
+                setFilesText(e.target.value);
+                setFetchedFiles(null);
+              }}
+              placeholder={
+                'Opsional — daftar file juga dimuat langsung dari Google Drive saat folder dibuka.'
+              }
+              className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-mono focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+            {driveSyncMsg ? (
+              <p className="text-[11px] font-semibold text-sky-700 dark:text-sky-400 mt-1">
+                {driveSyncMsg}
+              </p>
+            ) : (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                Saat folder dibuka di halaman Hasil Ujian, daftar file akan
+                diambil langsung dari URL folder Google Drive di atas.
+              </p>
+            )}
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Keterangan Singkat
+            </label>
+            <textarea
+              rows={2}
+              required
+              maxLength={400}
+              value={keterangan}
+              onChange={(e) => setKeterangan(e.target.value)}
+              placeholder="Deskripsi isi folder (misal: Rekap nilai teori, praktik kejuruan, dan daftar remedial)..."
+              className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+          </div>
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm"
+            >
+              Simpan Folder Drive
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

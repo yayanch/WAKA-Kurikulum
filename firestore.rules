@@ -1,0 +1,150 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global Safety Net (Default-Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'ya2n.cahyana@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Pillar 2: Validation Blueprints (Anti-Update-Gap)
+    function isValidCurriculumModule(data, moduleId) {
+      return data.keys().hasAll([
+          'moduleId',
+          'sourceLabel',
+          'visibility',
+          'items',
+          'authorId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'moduleId',
+          'sourceLabel',
+          'visibility',
+          'items',
+          'authorId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.moduleId is string &&
+        data.moduleId.size() >= 1 &&
+        data.moduleId.size() <= 64 &&
+        data.moduleId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.moduleId == moduleId &&
+        data.sourceLabel is string &&
+        data.sourceLabel.size() >= 1 &&
+        data.sourceLabel.size() <= 256 &&
+        data.visibility is string &&
+        data.visibility.size() >= 6 &&
+        data.visibility.size() <= 16 &&
+        data.visibility == 'public' &&
+        data.items is list &&
+        data.items.size() <= 500 &&
+        (data.items.size() == 0 || data.items[0] is map) &&
+        data.authorId is string &&
+        data.authorId.size() >= 1 &&
+        data.authorId.size() <= 128 &&
+        data.authorId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.authorId == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data, adminId) {
+      return data.keys().hasAll(['uid', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'createdAt']) &&
+        data.uid is string &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.uid == adminId &&
+        data.role is string &&
+        data.role.size() >= 1 &&
+        data.role.size() <= 32 &&
+        data.role == 'waka_kurikulum' &&
+        data.createdAt is timestamp;
+    }
+
+    // Collection 1: Curriculum Modules (/curriculum_modules/{moduleId})
+    match /curriculum_modules/{moduleId} {
+      // Single-document read for public curriculum modules (kalender, jadwal, staff, dokumen, walikelas, drive)
+      allow get: if isValidId(moduleId) && (resource == null || existing().visibility == 'public');
+
+      // List queries are disabled; client fetches known module IDs directly via getDoc
+      allow list: if false;
+
+      // Only verified administrators can initialize a curriculum module document
+      allow create: if isSignedIn() &&
+        isValidId(moduleId) &&
+        isValidCurriculumModule(incoming(), moduleId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      // Action-Based Update Pattern with Validation Blueprint First
+      allow update: if isSignedIn() &&
+        isValidId(moduleId) &&
+        isValidCurriculumModule(incoming(), moduleId) &&
+        incoming().moduleId == existing().moduleId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['sourceLabel', 'items', 'authorId', 'updatedAt']) &&
+        isAdmin();
+
+      // Only verified administrators can delete a module document
+      allow delete: if isSignedIn() &&
+        isValidId(moduleId) &&
+        isAdmin();
+    }
+
+    // Collection 2: Administrator Registry (/admins/{adminId})
+    match /admins/{adminId} {
+      allow get: if isSignedIn() &&
+        isValidId(adminId) &&
+        (request.auth.uid == adminId || isAdmin());
+
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        isValidId(adminId) &&
+        isValidAdminUser(incoming(), adminId) &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() &&
+        isValidId(adminId) &&
+        isAdmin();
+    }
+  }
+}
