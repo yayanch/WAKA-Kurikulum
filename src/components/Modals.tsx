@@ -1952,6 +1952,7 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
   const [gambarPreview, setGambarPreview] = useState('');
   const [gambarError, setGambarError] = useState<string | null>(null);
   const [isProcessingImage, setIsProcessingImage] = useState(false);
+  const [gambarBadan, setGambarBadan] = useState<string[]>([]);
   const [isProcessingBodyImage, setIsProcessingBodyImage] = useState(false);
   const imageFileInputRef = useRef<HTMLInputElement>(null);
   const bodyImageFileInputRef = useRef<HTMLInputElement>(null);
@@ -1969,7 +1970,7 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
         return;
       }
       if (file.type === 'image/svg+xml') {
-        setIsi((prev) => prev + `\n\n[gambar:${result}]\n\n`);
+        setGambarBadan((prev) => [...prev, result]);
         setIsProcessingBodyImage(false);
         return;
       }
@@ -1995,12 +1996,12 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
           if (ctx) {
             ctx.drawImage(img, 0, 0, width, height);
             const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-            setIsi((prev) => prev + `\n\n[gambar:${dataUrl}]\n\n`);
+            setGambarBadan((prev) => [...prev, dataUrl]);
           } else {
-            setIsi((prev) => prev + `\n\n[gambar:${result}]\n\n`);
+            setGambarBadan((prev) => [...prev, result]);
           }
         } catch {
-          setIsi((prev) => prev + `\n\n[gambar:${result}]\n\n`);
+          setGambarBadan((prev) => [...prev, result]);
         } finally {
           setIsProcessingBodyImage(false);
         }
@@ -2027,6 +2028,7 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
       const existingImg = initialData.gambar || '';
       setGambarPreview(existingImg);
       setGambarUrlInput(existingImg.startsWith('data:') ? '' : existingImg);
+      setGambarBadan(initialData.gambarBadan || []);
     } else {
       const todayStr = new Intl.DateTimeFormat('id-ID', {
         day: '2-digit',
@@ -2041,6 +2043,7 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
       setIsi('');
       setGambarPreview('');
       setGambarUrlInput('');
+      setGambarBadan([]);
     }
   }, [initialData, isOpen]);
 
@@ -2133,6 +2136,7 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
       ringkasan: cleanRingkasan.slice(0, 320),
       isi: isi.trim().slice(0, 4000),
       ...(resolvedGambar ? { gambar: resolvedGambar } : {}),
+      ...(gambarBadan.length > 0 ? { gambarBadan } : {}),
     });
   };
 
@@ -2332,31 +2336,11 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
           </div>
 
           <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Isi Berita Lengkap
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  ref={bodyImageFileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                  onChange={handleBodyImageFileChange}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  disabled={isProcessingBodyImage}
-                  onClick={() => bodyImageFileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 dark:bg-sky-900/50 dark:text-sky-300 text-sky-800 text-[11px] font-semibold transition-colors disabled:opacity-60"
-                >
-                  <Upload className="w-3 h-3" />
-                  {isProcessingBodyImage ? 'Memproses...' : '+ Sisipkan Gambar ke Badan'}
-                </button>
-              </div>
-            </div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Isi Berita Lengkap
+            </label>
             <textarea
-              rows={6}
+              rows={5}
               required
               maxLength={4000}
               value={isi}
@@ -2364,9 +2348,54 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
               placeholder="Tulis informasi lengkap berita atau pengumuman di sini..."
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
             />
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              Tip: Gunakan tombol di atas untuk menyisipkan foto/gambar dokumentasi kegiatan langsung ke badan artikel.
-            </p>
+          </div>
+
+          {/* Galeri Gambar Dokumentasi Badan Artikel */}
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-navy-900 dark:text-white flex items-center gap-1.5">
+                <ImageIcon className="w-4 h-4 text-sky-600" />
+                Galeri Gambar Dokumentasi Badan Artikel ({gambarBadan.length})
+              </label>
+              <input
+                ref={bodyImageFileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                onChange={handleBodyImageFileChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={isProcessingBodyImage}
+                onClick={() => bodyImageFileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-60"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                {isProcessingBodyImage ? 'Memproses...' : '+ Tambah Foto Dokumentasi'}
+              </button>
+            </div>
+
+            {gambarBadan.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+                {gambarBadan.map((imgSrc, idx) => (
+                  <div key={idx} className="relative group rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 h-24">
+                    <img src={imgSrc} alt={`Badan ${idx + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setGambarBadan((prev) => prev.filter((_, i) => i !== idx))}
+                      title="Hapus foto ini"
+                      className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-rose-600 text-white opacity-90 hover:opacity-100 shadow-sm transition-opacity"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 dark:text-slate-400 italic">
+                Belum ada foto dokumentasi di badan artikel. Tambahkan beberapa foto kegiatan jika diperlukan.
+              </p>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
