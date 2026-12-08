@@ -84,6 +84,7 @@ export interface BeritaItem {
   penulis: string;
   ringkasan: string;
   isi: string;
+  gambar?: string;
 }
 
 export const STORAGE_KEYS = {

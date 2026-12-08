@@ -44,6 +44,9 @@ import {
   GraduationCap,
   Newspaper,
   User,
+  Image as ImageIcon,
+  Eye,
+  Table,
 } from 'lucide-react';
 import {
   TabId,
@@ -87,7 +90,6 @@ import {
   LogoSettingsModal,
   HeaderGradientColors,
   BeritaModal,
-  BeritaDetailModal,
 } from './components/Modals';
 import {
   auth,
@@ -186,6 +188,17 @@ function resolveFolderIdFromUrl(): number | null {
   const rawFolder = params.get('folder');
   if (rawFolder) {
     const parsed = Number(rawFolder);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return null;
+}
+
+function resolveArticleIdFromUrl(): number | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const rawArticle = params.get('artikel');
+  if (rawArticle) {
+    const parsed = Number(rawArticle);
     if (!Number.isNaN(parsed)) return parsed;
   }
   return null;
@@ -454,8 +467,12 @@ export default function App() {
 
   const [beritaModalOpen, setBeritaModalOpen] = useState(false);
   const [beritaEditId, setBeritaEditId] = useState<number | null>(null);
-  const [activeBeritaDetail, setActiveBeritaDetail] =
-    useState<BeritaItem | null>(null);
+  const [activeBeritaId, setActiveBeritaId] = useState<number | null>(() =>
+    resolveArticleIdFromUrl()
+  );
+  const [adminBeritaViewMode, setAdminBeritaViewMode] = useState<
+    'cards' | 'table'
+  >('table');
 
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
 
@@ -831,6 +848,7 @@ export default function App() {
     const handleLocationChange = () => {
       setCurrentActiveTab(resolveTabFromUrl());
       setActiveInlineFolderId(resolveFolderIdFromUrl());
+      setActiveBeritaId(resolveArticleIdFromUrl());
     };
     window.addEventListener('popstate', handleLocationChange);
     window.addEventListener('hashchange', handleLocationChange);
@@ -846,6 +864,9 @@ export default function App() {
     if (tabId === 'nilai') {
       setActiveInlineFolderId(null);
       setInlineFileSearch('');
+    }
+    if (tabId === 'berita') {
+      setActiveBeritaId(null);
     }
     const targetPath = TAB_PATHS[tabId] || '/';
     if (window.location.pathname + window.location.search !== targetPath) {
@@ -864,6 +885,20 @@ export default function App() {
     if (window.location.pathname + window.location.search !== targetUrl) {
       window.history.pushState({ tabId: 'nilai', folderId }, '', targetUrl);
     }
+  };
+
+  const openBeritaArticle = (articleId: number | null) => {
+    setCurrentActiveTab('berita');
+    setMobileMenuOpen(false);
+    setActiveBeritaId(articleId);
+    const targetUrl =
+      articleId !== null
+        ? `${TAB_PATHS.berita}?artikel=${articleId}`
+        : TAB_PATHS.berita;
+    if (window.location.pathname + window.location.search !== targetUrl) {
+      window.history.pushState({ tabId: 'berita', articleId }, '', targetUrl);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const toggleTheme = () => {
@@ -1333,6 +1368,11 @@ export default function App() {
       b.kategori.toLowerCase().includes(q);
     return matchKategori && matchQuery;
   });
+
+  const activeBeritaArticle =
+    activeBeritaId !== null
+      ? beritaData.find((b) => b.id === activeBeritaId) || null
+      : null;
 
   const beritaKatColors: Record<BeritaItem['kategori'], string> = {
     Pengumuman:
@@ -2192,28 +2232,39 @@ export default function App() {
                 {beritaData.slice(0, 3).map((item) => (
                   <article
                     key={item.id}
-                    onClick={() => setActiveBeritaDetail(item)}
-                    className="cursor-pointer glass-card rounded-2xl p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-4"
+                    onClick={() => openBeritaArticle(item.id)}
+                    className="cursor-pointer glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between"
                   >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${beritaKatColors[item.kategori]}`}
-                        >
-                          {item.kategori}
-                        </span>
-                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                          {item.tanggal}
-                        </span>
+                    <div>
+                      {item.gambar && (
+                        <div className="h-40 w-full overflow-hidden bg-slate-100 dark:bg-slate-800 border-b border-slate-200/70 dark:border-slate-700/70">
+                          <img
+                            src={item.gambar}
+                            alt={item.judul}
+                            className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                          />
+                        </div>
+                      )}
+                      <div className="p-5 pb-4 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${beritaKatColors[item.kategori]}`}
+                          >
+                            {item.kategori}
+                          </span>
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            {item.tanggal}
+                          </span>
+                        </div>
+                        <h4 className="text-sm sm:text-base font-extrabold text-navy-900 dark:text-white leading-snug line-clamp-2">
+                          {item.judul}
+                        </h4>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
+                          {item.ringkasan}
+                        </p>
                       </div>
-                      <h4 className="text-sm sm:text-base font-extrabold text-navy-900 dark:text-white leading-snug line-clamp-2">
-                        {item.judul}
-                      </h4>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
-                        {item.ringkasan}
-                      </p>
                     </div>
-                    <div className="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs font-bold text-sky-600 dark:text-sky-400">
+                    <div className="px-5 pb-4 pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs font-bold text-sky-600 dark:text-sky-400">
                       <span className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400 max-w-[60%]">
                         {item.penulis}
                       </span>
@@ -4394,207 +4445,613 @@ export default function App() {
             currentActiveTab === 'berita' ? '' : 'hidden'
           }`}
         >
-          <div className="glass-card rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-700">
-              <div>
-                <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-sky-600 text-white">
-                  BERITA &amp; PENGUMUMAN
-                </span>
-                <h2 className="text-xl sm:text-2xl font-bold text-navy-900 dark:text-white mt-1.5">
-                  Berita Akademik &amp; Informasi Kurikulum
-                </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-300">
-                  Kabar terbaru seputar kegiatan KBM, asesmen, prestasi siswa,
-                  dan pengumuman resmi SMKN 6 Garut.
-                </p>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                <div className="relative w-full sm:w-64">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    id="search-berita"
-                    value={searchBerita}
-                    onChange={(e) => setSearchBerita(e.target.value)}
-                    placeholder="Cari berita atau penulis..."
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-                  />
-                  {searchBerita && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchBerita('')}
-                      aria-label="Hapus pencarian berita"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-
-                <select
-                  id="filter-berita-kategori"
-                  value={filterBeritaKategori}
-                  onChange={(e) => setFilterBeritaKategori(e.target.value)}
-                  className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold focus:ring-2 focus:ring-sky-500 outline-none"
-                >
-                  <option value="ALL">Semua Kategori</option>
-                  <option value="Pengumuman">Pengumuman</option>
-                  <option value="Akademik">Akademik</option>
-                  <option value="Kegiatan">Kegiatan</option>
-                  <option value="Prestasi">Prestasi</option>
-                </select>
-              </div>
-            </div>
-
-            {isAdminLoggedIn && (
-              <div
-                id="admin-berita-controls"
-                className="flex p-4 rounded-2xl bg-sky-50/90 dark:bg-slate-900/80 border border-sky-200 dark:border-sky-800/60 flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
-                    <Newspaper className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">
-                      Pengelolaan Berita &amp; Pengumuman (Mode Admin)
-                    </p>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                      Tambah, perbarui, atau hapus artikel berita yang tampil di
-                      Beranda dan halaman Berita.
-                    </p>
-                  </div>
-                </div>
+          {activeBeritaArticle ? (
+            <div id="berita-fullpage-view" className="space-y-6">
+              {/* Bar Navigasi Halaman Artikel Penuh */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setBeritaEditId(null);
-                      setBeritaModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
+                    onClick={() => openBeritaArticle(null)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-sky-400 text-xs sm:text-sm font-bold text-navy-900 dark:text-white shadow-sm transition-all"
                   >
-                    <Plus className="w-3.5 h-3.5" />+ Tambah Berita
+                    <ArrowLeft className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                    Kembali ke Daftar Berita
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      updateBeritaData(
-                        JSON.parse(JSON.stringify(defaultBeritaData)),
-                        DEFAULT_SOURCE_LABEL
-                      );
-                      showToast('Daftar berita dikembalikan ke data awal.');
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
+                    onClick={() => switchTab('beranda')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Reset
+                    Beranda
                   </button>
                 </div>
-              </div>
-            )}
 
-            {filteredBerita.length === 0 ? (
-              <div className="py-12 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/30 space-y-3">
-                <p className="text-sm font-bold text-navy-900 dark:text-white">
-                  Berita Tidak Ditemukan
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Ubah kata kunci pencarian atau pilih kategori berita lain.
-                </p>
-                {(searchBerita || filterBeritaKategori !== 'ALL') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchBerita('');
-                      setFilterBeritaKategori('ALL');
-                    }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Reset Filter Berita
-                  </button>
+                {isAdminLoggedIn && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBeritaEditId(activeBeritaArticle.id);
+                        setBeritaModalOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition-colors"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      Edit Artikel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = beritaData.filter(
+                          (b) => b.id !== activeBeritaArticle.id
+                        );
+                        updateBeritaData(next, 'Edit Manual Admin Kurikulum');
+                        openBeritaArticle(null);
+                        showToast('Artikel / berita berhasil dihapus.');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Hapus
+                    </button>
+                  </div>
                 )}
               </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredBerita.map((item) => (
-                  <article
-                    key={item.id}
-                    onClick={() => setActiveBeritaDetail(item)}
-                    className="cursor-pointer p-5 rounded-2xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-4"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${beritaKatColors[item.kategori]}`}
+
+              {/* Konten Artikel 1 Halaman Penuh */}
+              <article className="glass-card rounded-2xl overflow-hidden shadow-sm">
+                {activeBeritaArticle.gambar && (
+                  <div className="w-full max-h-[460px] bg-slate-100 dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-700/80 overflow-hidden">
+                    <img
+                      src={activeBeritaArticle.gambar}
+                      alt={activeBeritaArticle.judul}
+                      className="w-full max-h-[460px] object-cover"
+                    />
+                  </div>
+                )}
+
+                <div className="p-6 sm:p-8 lg:p-10 max-w-4xl mx-auto space-y-6">
+                  <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-bold ${beritaKatColors[activeBeritaArticle.kategori]}`}
+                    >
+                      {activeBeritaArticle.kategori}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+                      <Calendar className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                      {activeBeritaArticle.tanggal}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-medium text-slate-500 dark:text-slate-400">
+                      <User className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                      {activeBeritaArticle.penulis}
+                    </span>
+                  </div>
+
+                  <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-navy-900 dark:text-white leading-tight">
+                    {activeBeritaArticle.judul}
+                  </h1>
+
+                  <div className="p-4 sm:p-5 rounded-r-2xl border-l-4 border-sky-600 bg-sky-50/80 dark:bg-slate-800/70">
+                    <p className="text-sm sm:text-base font-semibold text-slate-700 dark:text-slate-200 leading-relaxed">
+                      {activeBeritaArticle.ringkasan}
+                    </p>
+                  </div>
+
+                  <div className="pt-2 text-sm sm:text-base text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                    {activeBeritaArticle.isi}
+                  </div>
+
+                  <div className="pt-6 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => openBeritaArticle(null)}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors"
+                    >
+                      <ArrowLeft className="w-4 h-4" />
+                      Lihat Semua Artikel &amp; Berita
+                    </button>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      Portal Akademik &amp; Kurikulum SMKN 6 Garut
+                    </span>
+                  </div>
+                </div>
+              </article>
+
+              {/* Artikel & Berita Lainnya */}
+              {beritaData.filter((b) => b.id !== activeBeritaArticle.id)
+                .length > 0 && (
+                <div className="space-y-4">
+                  <h3 className="text-base sm:text-lg font-extrabold text-navy-900 dark:text-white">
+                    Artikel &amp; Berita Lainnya
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {beritaData
+                      .filter((b) => b.id !== activeBeritaArticle.id)
+                      .slice(0, 3)
+                      .map((other) => (
+                        <article
+                          key={other.id}
+                          onClick={() => openBeritaArticle(other.id)}
+                          className="cursor-pointer glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between"
                         >
-                          {item.kategori}
-                        </span>
-                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                          {item.tanggal}
-                        </span>
-                      </div>
-                      <h3 className="text-base font-extrabold text-navy-900 dark:text-white leading-snug">
-                        {item.judul}
-                      </h3>
-                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
-                        {item.ringkasan}
+                          <div>
+                            {other.gambar && (
+                              <div className="h-36 w-full overflow-hidden bg-slate-100 dark:bg-slate-800 border-b border-slate-200/70 dark:border-slate-700/70">
+                                <img
+                                  src={other.gambar}
+                                  alt={other.judul}
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                            )}
+                            <div className="p-4 space-y-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${beritaKatColors[other.kategori]}`}
+                                >
+                                  {other.kategori}
+                                </span>
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {other.tanggal}
+                                </span>
+                              </div>
+                              <h4 className="text-sm font-extrabold text-navy-900 dark:text-white line-clamp-2">
+                                {other.judul}
+                              </h4>
+                            </div>
+                          </div>
+                          <div className="px-4 pb-3.5 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs font-bold text-sky-600 dark:text-sky-400">
+                            <span className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                              {other.penulis}
+                            </span>
+                            <span className="inline-flex items-center gap-1 shrink-0">
+                              Baca <ArrowRight className="w-3.5 h-3.5" />
+                            </span>
+                          </div>
+                        </article>
+                      ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="glass-card rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-700">
+                <div>
+                  <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-sky-600 text-white">
+                    BERITA &amp; PENGUMUMAN
+                  </span>
+                  <h2 className="text-xl sm:text-2xl font-bold text-navy-900 dark:text-white mt-1.5">
+                    Berita Akademik &amp; Informasi Kurikulum
+                  </h2>
+                  <p className="text-sm text-slate-600 dark:text-slate-300">
+                    Kabar terbaru seputar kegiatan KBM, asesmen, prestasi siswa,
+                    dan pengumuman resmi SMKN 6 Garut.
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <div className="relative w-full sm:w-64">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      id="search-berita"
+                      value={searchBerita}
+                      onChange={(e) => setSearchBerita(e.target.value)}
+                      placeholder="Cari berita atau penulis..."
+                      className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    />
+                    {searchBerita && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchBerita('')}
+                        aria-label="Hapus pencarian berita"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  <select
+                    id="filter-berita-kategori"
+                    value={filterBeritaKategori}
+                    onChange={(e) => setFilterBeritaKategori(e.target.value)}
+                    className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold focus:ring-2 focus:ring-sky-500 outline-none"
+                  >
+                    <option value="ALL">Semua Kategori</option>
+                    <option value="Pengumuman">Pengumuman</option>
+                    <option value="Akademik">Akademik</option>
+                    <option value="Kegiatan">Kegiatan</option>
+                    <option value="Prestasi">Prestasi</option>
+                  </select>
+                </div>
+              </div>
+
+              {isAdminLoggedIn && (
+                <div
+                  id="admin-berita-controls"
+                  className="flex p-4 rounded-2xl bg-sky-50/90 dark:bg-slate-900/80 border border-sky-200 dark:border-sky-800/60 flex-col lg:flex-row lg:items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
+                      <Newspaper className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">
+                        Manajemen Artikel &amp; Berita (Mode Admin)
+                      </p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                        Kelola artikel, unggah gambar kegiatan dari perangkat
+                        atau URL, dan publikasikan di Beranda maupun halaman
+                        Berita ({beritaData.length} artikel).
                       </p>
                     </div>
-
-                    <div className="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                        <User className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
-                        <span className="truncate">{item.penulis}</span>
-                      </span>
-
-                      <div className="inline-flex items-center gap-1.5 shrink-0">
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 dark:text-sky-400">
-                          Baca <ArrowRight className="w-3.5 h-3.5" />
-                        </span>
-                        {isAdminLoggedIn && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setBeritaEditId(item.id);
-                                setBeritaModalOpen(true);
-                              }}
-                              title="Edit Berita"
-                              className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 transition-colors"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const next = beritaData.filter(
-                                  (b) => b.id !== item.id
-                                );
-                                updateBeritaData(
-                                  next,
-                                  'Edit Manual Admin Kurikulum'
-                                );
-                                showToast('Berita berhasil dihapus.');
-                              }}
-                              title="Hapus Berita"
-                              className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </>
-                        )}
-                      </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex rounded-xl bg-white dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
+                      <button
+                        type="button"
+                        onClick={() => setAdminBeritaViewMode('table')}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                          adminBeritaViewMode === 'table'
+                            ? 'bg-sky-600 text-white shadow-sm'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        <Table className="w-3.5 h-3.5" />
+                        Tabel Manajemen
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAdminBeritaViewMode('cards')}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                          adminBeritaViewMode === 'cards'
+                            ? 'bg-sky-600 text-white shadow-sm'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                        Tampilan Kartu
+                      </button>
                     </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBeritaEditId(null);
+                        setBeritaModalOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Tambah Artikel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateBeritaData(
+                          JSON.parse(JSON.stringify(defaultBeritaData)),
+                          DEFAULT_SOURCE_LABEL
+                        );
+                        setActiveBeritaId(null);
+                        showToast('Daftar berita dikembalikan ke data awal.');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Reset
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {filteredBerita.length === 0 ? (
+                <div className="py-12 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/30 space-y-3">
+                  <p className="text-sm font-bold text-navy-900 dark:text-white">
+                    Berita Tidak Ditemukan
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Ubah kata kunci pencarian atau pilih kategori berita lain.
+                  </p>
+                  {(searchBerita || filterBeritaKategori !== 'ALL') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchBerita('');
+                        setFilterBeritaKategori('ALL');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Reset Filter Berita
+                    </button>
+                  )}
+                </div>
+              ) : isAdminLoggedIn && adminBeritaViewMode === 'table' ? (
+                <>
+                  {/* Tabel Manajemen Artikel Desktop */}
+                  <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white text-xs uppercase tracking-wider">
+                          <th className="py-3.5 px-4">Artikel &amp; Gambar</th>
+                          <th className="py-3.5 px-3">Kategori</th>
+                          <th className="py-3.5 px-3">Tanggal</th>
+                          <th className="py-3.5 px-3">Penulis</th>
+                          <th className="py-3.5 px-4 text-right">
+                            Manajemen
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/75 dark:bg-slate-900/60">
+                        {filteredBerita.map((item) => (
+                          <tr
+                            key={item.id}
+                            className="hover:bg-sky-50/70 dark:hover:bg-slate-800/70 transition-colors"
+                          >
+                            <td className="py-3 px-4 max-w-md">
+                              <div className="flex items-center gap-3">
+                                {item.gambar ? (
+                                  <img
+                                    src={item.gambar}
+                                    alt={item.judul}
+                                    className="w-16 h-12 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                                  />
+                                ) : (
+                                  <div className="w-16 h-12 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400 shrink-0">
+                                    <ImageIcon className="w-5 h-5" />
+                                  </div>
+                                )}
+                                <div className="min-w-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => openBeritaArticle(item.id)}
+                                    className="text-left font-bold text-navy-900 dark:text-white hover:text-sky-600 dark:hover:text-sky-400 line-clamp-1 transition-colors"
+                                  >
+                                    {item.judul}
+                                  </button>
+                                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
+                                    {item.ringkasan}
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${beritaKatColors[item.kategori]}`}
+                              >
+                                {item.kategori}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                              {item.tanggal}
+                            </td>
+                            <td className="py-3 px-3 text-xs text-slate-600 dark:text-slate-300">
+                              {item.penulis}
+                            </td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openBeritaArticle(item.id)}
+                                  title="Baca Halaman Penuh"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300 text-xs font-semibold transition-colors"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  Baca
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setBeritaEditId(item.id);
+                                    setBeritaModalOpen(true);
+                                  }}
+                                  title="Edit Artikel"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 text-xs font-semibold transition-colors"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = beritaData.filter(
+                                      (b) => b.id !== item.id
+                                    );
+                                    updateBeritaData(
+                                      next,
+                                      'Edit Manual Admin Kurikulum'
+                                    );
+                                    if (activeBeritaId === item.id) {
+                                      openBeritaArticle(null);
+                                    }
+                                    showToast('Berita berhasil dihapus.');
+                                  }}
+                                  title="Hapus Artikel"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 text-xs font-semibold transition-colors"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  Hapus
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Manajemen Artikel Mobile */}
+                  <div className="md:hidden space-y-3">
+                    {filteredBerita.map((item) => (
+                      <div
+                        key={item.id}
+                        className="p-4 rounded-2xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 space-y-3"
+                      >
+                        <div className="flex items-start gap-3">
+                          {item.gambar ? (
+                            <img
+                              src={item.gambar}
+                              alt={item.judul}
+                              className="w-16 h-16 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-16 h-16 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400 shrink-0">
+                              <ImageIcon className="w-5 h-5" />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${beritaKatColors[item.kategori]}`}
+                              >
+                                {item.kategori}
+                              </span>
+                              <span className="text-[11px] text-slate-500">
+                                {item.tanggal}
+                              </span>
+                            </div>
+                            <h4 className="text-sm font-extrabold text-navy-900 dark:text-white line-clamp-2">
+                              {item.judul}
+                            </h4>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {item.penulis}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                          <button
+                            type="button"
+                            onClick={() => openBeritaArticle(item.id)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300 text-xs font-semibold"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            Baca
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBeritaEditId(item.id);
+                              setBeritaModalOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 text-xs font-semibold"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = beritaData.filter(
+                                (b) => b.id !== item.id
+                              );
+                              updateBeritaData(
+                                next,
+                                'Edit Manual Admin Kurikulum'
+                              );
+                              showToast('Berita berhasil dihapus.');
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 text-xs font-semibold"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Hapus
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredBerita.map((item) => (
+                    <article
+                      key={item.id}
+                      onClick={() => openBeritaArticle(item.id)}
+                      className="cursor-pointer rounded-2xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all overflow-hidden flex flex-col justify-between"
+                    >
+                      <div>
+                        {item.gambar && (
+                          <div className="h-44 w-full overflow-hidden bg-slate-100 dark:bg-slate-800 border-b border-slate-200/70 dark:border-slate-700/70">
+                            <img
+                              src={item.gambar}
+                              alt={item.judul}
+                              className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                            />
+                          </div>
+                        )}
+                        <div className="p-5 pb-4 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${beritaKatColors[item.kategori]}`}
+                            >
+                              {item.kategori}
+                            </span>
+                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                              {item.tanggal}
+                            </span>
+                          </div>
+                          <h3 className="text-base font-extrabold text-navy-900 dark:text-white leading-snug">
+                            {item.judul}
+                          </h3>
+                          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
+                            {item.ringkasan}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="px-5 pb-4 pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                          <User className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                          <span className="truncate">{item.penulis}</span>
+                        </span>
+
+                        <div className="inline-flex items-center gap-1.5 shrink-0">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 dark:text-sky-400">
+                            Baca <ArrowRight className="w-3.5 h-3.5" />
+                          </span>
+                          {isAdminLoggedIn && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setBeritaEditId(item.id);
+                                  setBeritaModalOpen(true);
+                                }}
+                                title="Edit Berita"
+                                className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 transition-colors"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const next = beritaData.filter(
+                                    (b) => b.id !== item.id
+                                  );
+                                  updateBeritaData(
+                                    next,
+                                    'Edit Manual Admin Kurikulum'
+                                  );
+                                  showToast('Berita berhasil dihapus.');
+                                }}
+                                title="Hapus Berita"
+                                className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </section>
       </main>
 
@@ -4889,11 +5346,6 @@ export default function App() {
           );
           setBeritaModalOpen(false);
         }}
-      />
-
-      <BeritaDetailModal
-        berita={activeBeritaDetail}
-        onClose={() => setActiveBeritaDetail(null)}
       />
 
       {/* Toast Notification */}

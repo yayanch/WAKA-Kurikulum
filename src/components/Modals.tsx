@@ -1948,8 +1948,15 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
   const [penulis, setPenulis] = useState('Waka Kurikulum SMKN 6 Garut');
   const [ringkasan, setRingkasan] = useState('');
   const [isi, setIsi] = useState('');
+  const [gambarUrlInput, setGambarUrlInput] = useState('');
+  const [gambarPreview, setGambarPreview] = useState('');
+  const [gambarError, setGambarError] = useState<string | null>(null);
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
+  const imageFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    setGambarError(null);
+    setIsProcessingImage(false);
     if (initialData) {
       setJudul(initialData.judul);
       setKategori(initialData.kategori);
@@ -1957,6 +1964,9 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
       setPenulis(initialData.penulis);
       setRingkasan(initialData.ringkasan);
       setIsi(initialData.isi);
+      const existingImg = initialData.gambar || '';
+      setGambarPreview(existingImg);
+      setGambarUrlInput(existingImg.startsWith('data:') ? '' : existingImg);
     } else {
       const todayStr = new Intl.DateTimeFormat('id-ID', {
         day: '2-digit',
@@ -1969,10 +1979,87 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
       setPenulis('Waka Kurikulum SMKN 6 Garut');
       setRingkasan('');
       setIsi('');
+      setGambarPreview('');
+      setGambarUrlInput('');
     }
   }, [initialData, isOpen]);
 
   if (!isOpen) return null;
+
+  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setGambarError('Pilih file gambar yang valid (.png, .jpg, .webp).');
+      e.target.value = '';
+      return;
+    }
+
+    setGambarError(null);
+    setIsProcessingImage(true);
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const result = event.target?.result;
+      if (typeof result !== 'string') {
+        setIsProcessingImage(false);
+        return;
+      }
+
+      if (file.type === 'image/svg+xml') {
+        setGambarPreview(result);
+        setGambarUrlInput('');
+        setIsProcessingImage(false);
+        return;
+      }
+
+      const img = new window.Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1200;
+          let width = img.width || maxDim;
+          let height = img.height || maxDim;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            setGambarPreview(dataUrl);
+            setGambarUrlInput('');
+          } else {
+            setGambarPreview(result);
+            setGambarUrlInput('');
+          }
+        } catch {
+          setGambarPreview(result);
+          setGambarUrlInput('');
+        } finally {
+          setIsProcessingImage(false);
+        }
+      };
+      img.onerror = () => {
+        setGambarError('Gagal memuat file gambar yang dipilih.');
+        setIsProcessingImage(false);
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const resolvedGambar = (gambarUrlInput.trim() || gambarPreview).trim();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1985,6 +2072,7 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
       penulis: penulis.trim().slice(0, 128) || 'Admin Kurikulum',
       ringkasan: cleanRingkasan.slice(0, 320),
       isi: isi.trim().slice(0, 4000),
+      ...(resolvedGambar ? { gambar: resolvedGambar } : {}),
     });
   };
 
@@ -1993,14 +2081,14 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
       id="berita-modal"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
     >
-      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
         <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <Newspaper className="w-5 h-5 text-blue-100" />
             <h3 className="text-base font-bold">
               {initialData
-                ? 'Edit Berita & Pengumuman'
-                : 'Tambah Berita & Pengumuman'}
+                ? 'Edit Artikel / Berita'
+                : 'Tambah Artikel / Berita'}
             </h3>
           </div>
           <button
@@ -2018,7 +2106,7 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
         >
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Judul Berita / Pengumuman
+              Judul Artikel / Berita
             </label>
             <input
               type="text"
@@ -2079,6 +2167,95 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
             </div>
           </div>
 
+          {/* Upload Gambar / Link URL Gambar Terkait Artikel */}
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-navy-900 dark:text-white flex items-center gap-1.5">
+                <ImageIcon className="w-4 h-4 text-sky-600" />
+                Gambar Artikel / Kegiatan (Opsional)
+              </label>
+              {resolvedGambar && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGambarPreview('');
+                    setGambarUrlInput('');
+                    setGambarError(null);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/40 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-[11px] font-semibold transition-colors"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  Hapus Gambar
+                </button>
+              )}
+            </div>
+
+            {gambarError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                {gambarError}
+              </div>
+            )}
+
+            {resolvedGambar && (
+              <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                <img
+                  src={resolvedGambar}
+                  alt="Pratinjau gambar artikel"
+                  onError={() =>
+                    setGambarError(
+                      'URL gambar tidak dapat dimuat. Periksa kembali tautan gambar.'
+                    )
+                  }
+                  className="w-full max-h-48 object-cover"
+                />
+              </div>
+            )}
+
+            <input
+              ref={imageFileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml"
+              onChange={handleImageFileChange}
+              className="hidden"
+            />
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={isProcessingImage}
+                onClick={() => imageFileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-60"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                {isProcessingImage
+                  ? 'Memproses Gambar...'
+                  : 'Unggah Gambar dari Perangkat'}
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                Atau Masukkan Link URL Gambar:
+              </label>
+              <input
+                type="text"
+                value={gambarUrlInput}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setGambarUrlInput(val);
+                  setGambarError(null);
+                  if (val.trim()) {
+                    setGambarPreview(val.trim());
+                  } else if (!gambarPreview.startsWith('data:')) {
+                    setGambarPreview('');
+                  }
+                }}
+                placeholder="https://... atau /assets/..."
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono focus:ring-2 focus:ring-sky-500 outline-none"
+              />
+            </div>
+          </div>
+
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               Ringkasan Singkat
@@ -2119,90 +2296,13 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm"
+              disabled={isProcessingImage}
+              className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm disabled:opacity-60"
             >
-              Simpan Berita
+              Simpan Artikel
             </button>
           </div>
         </form>
-      </div>
-    </div>
-  );
-};
-
-interface BeritaDetailModalProps {
-  berita: BeritaItem | null;
-  onClose: () => void;
-}
-
-export const BeritaDetailModal: React.FC<BeritaDetailModalProps> = ({
-  berita,
-  onClose,
-}) => {
-  if (!berita) return null;
-
-  return (
-    <div
-      id="berita-detail-modal"
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm no-print"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
-      >
-        <div className="px-5 py-4 bg-gradient-to-r from-[#091221] via-[#1E3A8A] to-[#1D4ED8] text-white flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <Newspaper className="w-5 h-5 text-sky-300 shrink-0" />
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/15 border border-white/20 text-white">
-              {berita.kategori}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup detail berita"
-            className="p-1.5 rounded-lg hover:bg-white/15 text-blue-100 hover:text-white shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-5 sm:p-6 space-y-4 overflow-y-auto">
-          <div className="space-y-2">
-            <h3 className="text-lg sm:text-2xl font-extrabold text-navy-900 dark:text-white leading-snug">
-              {berita.judul}
-            </h3>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-              <span className="inline-flex items-center gap-1.5 font-semibold">
-                <CalendarDays className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                {berita.tanggal}
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-semibold">
-                <User className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                {berita.penulis}
-              </span>
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-sky-50/80 dark:bg-slate-800/70 border border-sky-200/80 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 leading-relaxed">
-            {berita.ringkasan}
-          </div>
-
-          <div className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
-            {berita.isi}
-          </div>
-        </div>
-
-        <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex justify-end shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-navy-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-700 text-white text-xs font-bold transition-colors"
-          >
-            Tutup
-          </button>
-        </div>
       </div>
     </div>
   );
