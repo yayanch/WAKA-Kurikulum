@@ -178,6 +178,128 @@ function resolveFolderIdFromUrl(): number | null {
   return null;
 }
 
+const INDONESIAN_MONTH_MAP: Record<string, number> = {
+  jan: 0,
+  januari: 0,
+  feb: 1,
+  februari: 1,
+  peb: 1,
+  pebruari: 1,
+  mar: 2,
+  maret: 2,
+  apr: 3,
+  april: 3,
+  mei: 4,
+  jun: 5,
+  juni: 5,
+  jul: 6,
+  juli: 6,
+  agu: 7,
+  ags: 7,
+  agust: 7,
+  agustus: 7,
+  sep: 8,
+  sept: 8,
+  september: 8,
+  okt: 9,
+  oktober: 9,
+  nov: 10,
+  nop: 10,
+  november: 10,
+  des: 11,
+  desember: 11,
+};
+
+function parseKalenderDateRange(
+  tanggalRaw: string
+): { start: Date; end: Date } | null {
+  const text = (tanggalRaw || '').trim().toLowerCase();
+  if (!text) return null;
+
+  // Pattern 1: "21 Des 2026 - 03 Jan 2027"
+  const crossYearMatch = text.match(
+    /(\d{1,2})\s+([a-z]+)\s+(\d{4})\s*(?:[-–]|s\/d|sd)\s*(\d{1,2})\s+([a-z]+)\s+(\d{4})/
+  );
+  if (crossYearMatch) {
+    const d1 = Number(crossYearMatch[1]);
+    const m1 = INDONESIAN_MONTH_MAP[crossYearMatch[2]];
+    const y1 = Number(crossYearMatch[3]);
+    const d2 = Number(crossYearMatch[4]);
+    const m2 = INDONESIAN_MONTH_MAP[crossYearMatch[5]];
+    const y2 = Number(crossYearMatch[6]);
+    if (m1 !== undefined && m2 !== undefined) {
+      return {
+        start: new Date(y1, m1, d1, 0, 0, 0, 0),
+        end: new Date(y2, m2, d2, 23, 59, 59, 999),
+      };
+    }
+  }
+
+  // Pattern 2: "28 Agu - 02 Sep 2026"
+  const crossMonthMatch = text.match(
+    /(\d{1,2})\s+([a-z]+)\s*(?:[-–]|s\/d|sd)\s*(\d{1,2})\s+([a-z]+)\s+(\d{4})/
+  );
+  if (crossMonthMatch) {
+    const d1 = Number(crossMonthMatch[1]);
+    const m1 = INDONESIAN_MONTH_MAP[crossMonthMatch[2]];
+    const d2 = Number(crossMonthMatch[3]);
+    const m2 = INDONESIAN_MONTH_MAP[crossMonthMatch[4]];
+    const y2 = Number(crossMonthMatch[5]);
+    if (m1 !== undefined && m2 !== undefined) {
+      const y1 = m1 > m2 ? y2 - 1 : y2;
+      return {
+        start: new Date(y1, m1, d1, 0, 0, 0, 0),
+        end: new Date(y2, m2, d2, 23, 59, 59, 999),
+      };
+    }
+  }
+
+  // Pattern 3: "07 - 12 Des 2026"
+  const sameMonthRangeMatch = text.match(
+    /(\d{1,2})\s*(?:[-–]|s\/d|sd)\s*(\d{1,2})\s+([a-z]+)\s+(\d{4})/
+  );
+  if (sameMonthRangeMatch) {
+    const d1 = Number(sameMonthRangeMatch[1]);
+    const d2 = Number(sameMonthRangeMatch[2]);
+    const m = INDONESIAN_MONTH_MAP[sameMonthRangeMatch[3]];
+    const y = Number(sameMonthRangeMatch[4]);
+    if (m !== undefined) {
+      return {
+        start: new Date(y, m, d1, 0, 0, 0, 0),
+        end: new Date(y, m, d2, 23, 59, 59, 999),
+      };
+    }
+  }
+
+  // Pattern 4: "20 Juli 2026"
+  const singleDateMatch = text.match(/(\d{1,2})\s+([a-z]+)\s+(\d{4})/);
+  if (singleDateMatch) {
+    const d = Number(singleDateMatch[1]);
+    const m = INDONESIAN_MONTH_MAP[singleDateMatch[2]];
+    const y = Number(singleDateMatch[3]);
+    if (m !== undefined) {
+      return {
+        start: new Date(y, m, d, 0, 0, 0, 0),
+        end: new Date(y, m, d, 23, 59, 59, 999),
+      };
+    }
+  }
+
+  // Pattern 5: ISO "2026-12-07"
+  const isoMatch = text.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    const y = Number(isoMatch[1]);
+    const m = Number(isoMatch[2]) - 1;
+    const d = Number(isoMatch[3]);
+    return {
+      start: new Date(y, m, d, 0, 0, 0, 0),
+      end: new Date(y, m, d, 23, 59, 59, 999),
+    };
+  }
+
+  return null;
+}
+
 export default function App() {
   const [currentActiveTab, setCurrentActiveTab] = useState<TabId>(() =>
     resolveTabFromUrl()
@@ -1174,6 +1296,81 @@ export default function App() {
     Libur: 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300',
   };
 
+  const heroKalenderInfo = (() => {
+    const now = new Date();
+    const todayFormatted = new Intl.DateTimeFormat('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(now);
+
+    const parsedItems = kalenderAkademikData.map((item) => ({
+      item,
+      range: parseKalenderDateRange(item.tanggal),
+    }));
+
+    const ongoing = parsedItems.filter(
+      (entry) =>
+        entry.range && now >= entry.range.start && now <= entry.range.end
+    );
+
+    const upcoming = parsedItems
+      .filter((entry) => entry.range && entry.range.start > now)
+      .sort(
+        (a, b) =>
+          (a.range?.start.getTime() || 0) - (b.range?.start.getTime() || 0)
+      );
+
+    const recent = parsedItems
+      .filter((entry) => entry.range && entry.range.end < now)
+      .sort(
+        (a, b) => (b.range?.end.getTime() || 0) - (a.range?.end.getTime() || 0)
+      );
+
+    if (ongoing.length > 0) {
+      return {
+        activeItem: ongoing[0].item,
+        statusLabel: 'SEDANG BERLANGSUNG',
+        isOngoing: true,
+        additionalOngoing: ongoing.slice(1).map((e) => e.item),
+        nextItem: upcoming[0]?.item || null,
+        todayFormatted,
+      };
+    }
+
+    if (upcoming.length > 0) {
+      return {
+        activeItem: upcoming[0].item,
+        statusLabel: 'AGENDA TERDEKAT',
+        isOngoing: false,
+        additionalOngoing: [] as KalenderItem[],
+        nextItem: upcoming[1]?.item || null,
+        todayFormatted,
+      };
+    }
+
+    if (recent.length > 0) {
+      return {
+        activeItem: recent[0].item,
+        statusLabel: 'AGENDA AKADEMIK TERKINI',
+        isOngoing: false,
+        additionalOngoing: [] as KalenderItem[],
+        nextItem: recent[1]?.item || null,
+        todayFormatted,
+      };
+    }
+
+    return {
+      activeItem: kalenderAkademikData[0] || null,
+      statusLabel: 'AGENDA KALENDER AKADEMIK',
+      isOngoing: false,
+      additionalOngoing: [] as KalenderItem[],
+      nextItem: kalenderAkademikData[1] || null,
+      todayFormatted,
+    };
+  })();
+
   return (
     <div className="bg-slate-50 text-slate-800 dark:bg-navy-950 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col">
       {/* Top Header & Navigation */}
@@ -1361,63 +1558,134 @@ export default function App() {
             currentActiveTab === 'beranda' ? '' : 'hidden'
           }`}
         >
-          <div className="glass-card rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-xl sm:text-2xl font-extrabold text-navy-900 dark:text-white tracking-tight">
-                Pusat Layanan Akademik & Kurikulum
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
-                Pilih Tahun Ajaran aktif untuk menampilkan arsip dokumen,
-                jadwal, dan hasil ujian.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm">
-                <Calendar className="w-4 h-4 text-sky-600" />
-                <span className="text-slate-500 dark:text-slate-400">
-                  Tahun Ajaran:
-                </span>
-                <select
-                  id="global-tahun-ajaran"
-                  value={globalTahunAjaran}
-                  onChange={(e) =>
-                    handleTahunAjaranChange(e.target.value, globalSemester)
-                  }
-                  className="font-bold text-navy-900 dark:text-white bg-transparent outline-none"
-                >
-                  <option value="2026/2027" className="dark:bg-slate-900">
-                    2026/2027 (Aktif)
-                  </option>
-                  <option value="2025/2026" className="dark:bg-slate-900">
-                    2025/2026
-                  </option>
-                  <option value="2024/2025" className="dark:bg-slate-900">
-                    2024/2025
-                  </option>
-                </select>
+          <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-8 bg-gradient-to-br from-[#091221] via-[#1E3A8A] to-[#1D4ED8] text-white shadow-xl border border-white/15">
+            {/* Decorative Subtle Grid & Glow */}
+            <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-400/20 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-indigo-500/20 blur-3xl" />
+
+            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              {/* Left Column: Main Hero Ongoing Academic Activity */}
+              <div className="space-y-3.5 max-w-2xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold tracking-wide shadow-sm ${
+                      heroKalenderInfo.isOngoing
+                        ? 'bg-emerald-400 text-navy-950'
+                        : 'bg-amber-400 text-navy-950'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        heroKalenderInfo.isOngoing
+                          ? 'bg-navy-950 animate-ping'
+                          : 'bg-navy-950'
+                      }`}
+                    />
+                    {heroKalenderInfo.statusLabel}
+                  </span>
+
+                  {heroKalenderInfo.activeItem && (
+                    <>
+                      <span className="px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-white/15 border border-white/20 text-sky-100">
+                        Kategori: {heroKalenderInfo.activeItem.kategori}
+                      </span>
+                      <span className="px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-white/10 border border-white/15 text-blue-100">
+                        Semester {heroKalenderInfo.activeItem.semester} • TA{' '}
+                        {globalTahunAjaran}
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                {heroKalenderInfo.activeItem ? (
+                  <>
+                    <h2 className="text-xl sm:text-3xl font-extrabold text-white tracking-tight leading-snug">
+                      {heroKalenderInfo.activeItem.agenda}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-blue-100/95 leading-relaxed">
+                      {heroKalenderInfo.activeItem.keterangan}
+                    </p>
+                    <div className="pt-1 flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+                      <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/15 border border-white/25 font-bold text-white shadow-sm">
+                        <CalendarDays className="w-4 h-4 text-amber-300 shrink-0" />
+                        <span>{heroKalenderInfo.activeItem.tanggal}</span>
+                      </div>
+                      <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-navy-950/40 border border-white/10 text-blue-100 text-xs font-medium">
+                        <Clock className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                        <span>Hari ini: {heroKalenderInfo.todayFormatted}</span>
+                      </div>
+                    </div>
+
+                    {heroKalenderInfo.additionalOngoing.length > 0 && (
+                      <div className="pt-2 space-y-1.5">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-sky-200">
+                          Kegiatan Lain yang Berlangsung Bersamaan:
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {heroKalenderInfo.additionalOngoing.map(
+                            (extra, idx) => (
+                              <div
+                                key={idx}
+                                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white"
+                              >
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
+                                <span>{extra.agenda}</span>
+                                <span className="text-blue-200 text-[11px]">
+                                  ({extra.tanggal})
+                                </span>
+                              </div>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <h2 className="text-xl sm:text-3xl font-extrabold text-white tracking-tight">
+                      Kalender Akademik SMKN 6 Garut
+                    </h2>
+                    <p className="text-xs sm:text-sm text-blue-100">
+                      Belum ada agenda kalender akademik yang tercatat. Tambahkan
+                      agenda melalui menu Kalender Akademik.
+                    </p>
+                  </>
+                )}
               </div>
-              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm">
-                <span className="text-slate-500 dark:text-slate-400">
-                  Semester:
-                </span>
-                <select
-                  id="global-semester"
-                  value={globalSemester}
-                  onChange={(e) =>
-                    handleTahunAjaranChange(globalTahunAjaran, e.target.value)
-                  }
-                  className="font-bold text-navy-900 dark:text-white bg-transparent outline-none"
+
+              {/* Right Column: Next Agenda Preview & Quick CTA */}
+              <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-3.5 shrink-0 lg:w-80">
+                {heroKalenderInfo.nextItem && (
+                  <div className="w-full p-3.5 sm:p-4 rounded-2xl bg-navy-950/45 backdrop-blur-md border border-white/15 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">
+                        Agenda Berikutnya
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-bold text-amber-300">
+                        {heroKalenderInfo.nextItem.kategori}
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm font-bold text-white leading-snug line-clamp-2">
+                      {heroKalenderInfo.nextItem.agenda}
+                    </p>
+                    <p className="text-[11px] font-semibold text-blue-200 flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                      <span>{heroKalenderInfo.nextItem.tanggal}</span>
+                    </p>
+                  </div>
+                )}
+
+                <a
+                  href={TAB_PATHS.kalender}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    switchTab('kalender');
+                  }}
+                  className="w-full sm:w-auto lg:w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white hover:bg-blue-50 text-navy-900 text-xs sm:text-sm font-extrabold shadow-md transition-all group"
                 >
-                  <option value="Ganjil" className="dark:bg-slate-900">
-                    Ganjil
-                  </option>
-                  <option value="Genap" className="dark:bg-slate-900">
-                    Genap
-                  </option>
-                  <option value="ALL" className="dark:bg-slate-900">
-                    Semua
-                  </option>
-                </select>
+                  <span>Lihat Kalender Akademik</span>
+                  <ArrowRight className="w-4 h-4 text-blue-700 transition-transform group-hover:translate-x-0.5" />
+                </a>
               </div>
             </div>
           </div>
