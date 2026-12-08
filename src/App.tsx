@@ -1374,6 +1374,34 @@ export default function App() {
       ? beritaData.find((b) => b.id === activeBeritaId) || null
       : null;
 
+  const renderArticleBody = (text: string) => {
+    const parts = text.split(/(\[gambar:[^\]]+\])/g);
+    return parts.map((part, idx) => {
+      const match = part.match(/^\[gambar:(.+)\]$/);
+      if (match) {
+        const imgUrl = match[1].trim();
+        return (
+          <div
+            key={idx}
+            className="my-6 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 shadow-md"
+          >
+            <img
+              src={imgUrl}
+              alt="Dokumentasi Kegiatan"
+              className="w-full max-h-[520px] object-cover"
+            />
+          </div>
+        );
+      }
+      if (!part.trim()) return null;
+      return (
+        <p key={idx} className="mb-4 leading-relaxed whitespace-pre-line">
+          {part}
+        </p>
+      );
+    });
+  };
+
   const beritaKatColors: Record<BeritaItem['kategori'], string> = {
     Pengumuman:
       'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
@@ -4538,8 +4566,8 @@ export default function App() {
                     </p>
                   </div>
 
-                  <div className="pt-2 text-sm sm:text-base text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
-                    {activeBeritaArticle.isi}
+                  <div className="pt-2 text-sm sm:text-base text-slate-700 dark:text-slate-200 leading-relaxed">
+                    {renderArticleBody(activeBeritaArticle.isi)}
                   </div>
 
                   <div className="pt-6 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">

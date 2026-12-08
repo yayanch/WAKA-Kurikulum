@@ -1952,7 +1952,67 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
   const [gambarPreview, setGambarPreview] = useState('');
   const [gambarError, setGambarError] = useState<string | null>(null);
   const [isProcessingImage, setIsProcessingImage] = useState(false);
+  const [isProcessingBodyImage, setIsProcessingBodyImage] = useState(false);
   const imageFileInputRef = useRef<HTMLInputElement>(null);
+  const bodyImageFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleBodyImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return;
+    setIsProcessingBodyImage(true);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const result = event.target?.result;
+      if (typeof result !== 'string') {
+        setIsProcessingBodyImage(false);
+        return;
+      }
+      if (file.type === 'image/svg+xml') {
+        setIsi((prev) => prev + `\n\n[gambar:${result}]\n\n`);
+        setIsProcessingBodyImage(false);
+        return;
+      }
+      const img = new window.Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1200;
+          let width = img.width || maxDim;
+          let height = img.height || maxDim;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            setIsi((prev) => prev + `\n\n[gambar:${dataUrl}]\n\n`);
+          } else {
+            setIsi((prev) => prev + `\n\n[gambar:${result}]\n\n`);
+          }
+        } catch {
+          setIsi((prev) => prev + `\n\n[gambar:${result}]\n\n`);
+        } finally {
+          setIsProcessingBodyImage(false);
+        }
+      };
+      img.onerror = () => {
+        setIsProcessingBodyImage(false);
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
 
   useEffect(() => {
     setGambarError(null);
@@ -2272,11 +2332,31 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Isi Berita Lengkap
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                Isi Berita Lengkap
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  ref={bodyImageFileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  onChange={handleBodyImageFileChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={isProcessingBodyImage}
+                  onClick={() => bodyImageFileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 dark:bg-sky-900/50 dark:text-sky-300 text-sky-800 text-[11px] font-semibold transition-colors disabled:opacity-60"
+                >
+                  <Upload className="w-3 h-3" />
+                  {isProcessingBodyImage ? 'Memproses...' : '+ Sisipkan Gambar ke Badan'}
+                </button>
+              </div>
+            </div>
             <textarea
-              rows={5}
+              rows={6}
               required
               maxLength={4000}
               value={isi}
@@ -2284,6 +2364,9 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
               placeholder="Tulis informasi lengkap berita atau pengumuman di sini..."
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
             />
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              Tip: Gunakan tombol di atas untuk menyisipkan foto/gambar dokumentasi kegiatan langsung ke badan artikel.
+            </p>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
