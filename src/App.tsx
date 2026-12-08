@@ -1563,9 +1563,9 @@ export default function App() {
             <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-400/20 blur-3xl" />
             <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-indigo-500/20 blur-3xl" />
 
-            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              {/* Left Column: Main Hero Ongoing Academic Activity */}
-              <div className="space-y-3.5 max-w-2xl">
+            <div className="relative z-10">
+              {/* Main Hero Ongoing Academic Activity */}
+              <div className="space-y-3.5 max-w-3xl">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold tracking-wide shadow-sm ${
@@ -1651,41 +1651,6 @@ export default function App() {
                     </p>
                   </>
                 )}
-              </div>
-
-              {/* Right Column: Next Agenda Preview & Quick CTA */}
-              <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-3.5 shrink-0 lg:w-80">
-                {heroKalenderInfo.nextItem && (
-                  <div className="w-full p-3.5 sm:p-4 rounded-2xl bg-navy-950/45 backdrop-blur-md border border-white/15 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">
-                        Agenda Berikutnya
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-bold text-amber-300">
-                        {heroKalenderInfo.nextItem.kategori}
-                      </span>
-                    </div>
-                    <p className="text-xs sm:text-sm font-bold text-white leading-snug line-clamp-2">
-                      {heroKalenderInfo.nextItem.agenda}
-                    </p>
-                    <p className="text-[11px] font-semibold text-blue-200 flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                      <span>{heroKalenderInfo.nextItem.tanggal}</span>
-                    </p>
-                  </div>
-                )}
-
-                <a
-                  href={TAB_PATHS.kalender}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    switchTab('kalender');
-                  }}
-                  className="w-full sm:w-auto lg:w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white hover:bg-blue-50 text-navy-900 text-xs sm:text-sm font-extrabold shadow-md transition-all group"
-                >
-                  <span>Lihat Kalender Akademik</span>
-                  <ArrowRight className="w-4 h-4 text-blue-700 transition-transform group-hover:translate-x-0.5" />
-                </a>
               </div>
             </div>
           </div>
