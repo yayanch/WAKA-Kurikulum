@@ -15,6 +15,7 @@ const VALID_MODULE_IDS = new Set([
   'dokumen',
   'walikelas',
   'drive',
+  'berita',
   'settings',
 ]);
 

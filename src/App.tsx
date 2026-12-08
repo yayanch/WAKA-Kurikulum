@@ -38,6 +38,12 @@ import {
   AlertCircle,
   Palette,
   X,
+  BookOpen,
+  ClipboardCheck,
+  Award,
+  GraduationCap,
+  Newspaper,
+  User,
 } from 'lucide-react';
 import {
   TabId,
@@ -48,6 +54,7 @@ import {
   WaliKelasItem,
   DriveFolderItem,
   DriveFileItem,
+  BeritaItem,
   STORAGE_KEYS,
   DEFAULT_SOURCE_LABEL,
   defaultKalenderAkademikData,
@@ -56,6 +63,7 @@ import {
   defaultDokumenKurikulumData,
   defaultWaliKelasData,
   defaultDriveFolders,
+  defaultBeritaData,
 } from './data/defaultData';
 import {
   exportKalenderTemplate,
@@ -78,6 +86,8 @@ import {
   DriveFolderModal,
   LogoSettingsModal,
   HeaderGradientColors,
+  BeritaModal,
+  BeritaDetailModal,
 } from './components/Modals';
 import {
   auth,
@@ -134,6 +144,7 @@ const TAB_PATHS: Record<TabId, string> = {
   nilai: '/hasil-ujian',
   dokumen: '/dokumen-kurikulum',
   walikelas: '/wali-kelas',
+  berita: '/berita',
 };
 
 function resolveTabFromUrl(): TabId {
@@ -161,6 +172,8 @@ function resolveTabFromUrl(): TabId {
     case 'wali-kelas':
     case 'walikelas':
       return 'walikelas';
+    case 'berita':
+      return 'berita';
     case 'beranda':
     default:
       return 'beranda';
@@ -360,6 +373,10 @@ export default function App() {
     loadFromStorage(STORAGE_KEYS.DRIVE, defaultDriveFolders)
   );
 
+  const [beritaData, setBeritaData] = useState<BeritaItem[]>(() =>
+    loadFromStorage(STORAGE_KEYS.BERITA, defaultBeritaData, true)
+  );
+
   // Filter States
   const [filterKalenderSemester, setFilterKalenderSemester] = useState('ALL');
   const [filterKalenderJenis, setFilterKalenderJenis] = useState('ALL');
@@ -370,6 +387,8 @@ export default function App() {
   const [searchStaff, setSearchStaff] = useState('');
   const [filterDokumenKategori, setFilterDokumenKategori] = useState('ALL');
   const [filterWaliKelasTingkat, setFilterWaliKelasTingkat] = useState('ALL');
+  const [filterBeritaKategori, setFilterBeritaKategori] = useState('ALL');
+  const [searchBerita, setSearchBerita] = useState('');
 
   const [filterDriveSearch, setFilterDriveSearch] = useState('');
   const [filterDriveTahun, setFilterDriveTahun] = useState('ALL');
@@ -432,6 +451,11 @@ export default function App() {
 
   const [driveModalOpen, setDriveModalOpen] = useState(false);
   const [driveEditId, setDriveEditId] = useState<number | null>(null);
+
+  const [beritaModalOpen, setBeritaModalOpen] = useState(false);
+  const [beritaEditId, setBeritaEditId] = useState<number | null>(null);
+  const [activeBeritaDetail, setActiveBeritaDetail] =
+    useState<BeritaItem | null>(null);
 
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
 
@@ -526,6 +550,7 @@ export default function App() {
           dokumenDoc,
           walikelasDoc,
           driveDoc,
+          beritaDoc,
           settingsDoc,
         ] = await Promise.all([
           fetchCurriculumModule<KalenderItem>('kalender'),
@@ -534,6 +559,7 @@ export default function App() {
           fetchCurriculumModule<DokumenItem>('dokumen'),
           fetchCurriculumModule<WaliKelasItem>('walikelas'),
           fetchCurriculumModule<DriveFolderItem>('drive'),
+          fetchCurriculumModule<BeritaItem>('berita'),
           fetchCurriculumModule<{
             logoUrl?: string;
             headerFrom?: string;
@@ -565,6 +591,9 @@ export default function App() {
         }
         if (driveDoc) {
           setDriveFolders(driveDoc.items);
+        }
+        if (beritaDoc) {
+          setBeritaData(beritaDoc.items);
         }
         if (settingsDoc && settingsDoc.items[0]) {
           const s = settingsDoc.items[0];
@@ -648,6 +677,16 @@ export default function App() {
     );
   };
 
+  const updateBeritaData = (
+    newItems: BeritaItem[],
+    sourceLabel = 'Edit Manual Admin Kurikulum'
+  ) => {
+    setBeritaData(newItems);
+    saveCurriculumModule('berita', newItems, sourceLabel).catch((err) =>
+      console.warn('Gagal menyimpan berita:', err)
+    );
+  };
+
   // Persist datasets
   useEffect(() => {
     try {
@@ -721,6 +760,14 @@ export default function App() {
       console.warn('Gagal menyimpan data folder Drive ke localStorage:', err);
     }
   }, [driveFolders]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.BERITA, JSON.stringify(beritaData));
+    } catch (err) {
+      console.warn('Gagal menyimpan berita ke localStorage:', err);
+    }
+  }, [beritaData]);
 
   // Persist Logo & Sync Favicon in document.head
   useEffect(() => {
@@ -1273,6 +1320,31 @@ export default function App() {
       ? driveFolders.find((f) => f.id === pendingDeleteId) || null
       : null;
 
+  const filteredBerita = beritaData.filter((b) => {
+    const matchKategori =
+      filterBeritaKategori === 'ALL' || b.kategori === filterBeritaKategori;
+    const q = searchBerita.toLowerCase().trim();
+    const matchQuery =
+      !q ||
+      b.judul.toLowerCase().includes(q) ||
+      b.ringkasan.toLowerCase().includes(q) ||
+      b.isi.toLowerCase().includes(q) ||
+      b.penulis.toLowerCase().includes(q) ||
+      b.kategori.toLowerCase().includes(q);
+    return matchKategori && matchQuery;
+  });
+
+  const beritaKatColors: Record<BeritaItem['kategori'], string> = {
+    Pengumuman:
+      'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
+    Akademik:
+      'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300',
+    Kegiatan:
+      'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300',
+    Prestasi:
+      'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300',
+  };
+
   const navItems: {
     id: TabId;
     label: string;
@@ -1285,6 +1357,7 @@ export default function App() {
     { id: 'nilai', label: 'Hasil Ujian', icon: FolderOpen },
     { id: 'dokumen', label: 'Dokumen Kurikulum', icon: FileText },
     { id: 'walikelas', label: 'Wali Kelas', icon: UserCheck },
+    { id: 'berita', label: 'Berita', icon: Newspaper },
   ];
 
   const katColors: Record<string, string> = {
@@ -1562,6 +1635,62 @@ export default function App() {
             {/* Decorative Subtle Grid & Glow */}
             <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-400/20 blur-3xl" />
             <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-indigo-500/20 blur-3xl" />
+
+            {/* Watermark Sesuai Kegiatan yang Berlangsung (Bagian Kanan) */}
+            {(() => {
+              const active = heroKalenderInfo.activeItem;
+              const agendaLower = (active?.agenda || '').toLowerCase();
+              const kategori = active?.kategori;
+
+              let WatermarkIcon = CalendarDays;
+              if (active) {
+                if (kategori === 'Libur' || agendaLower.includes('libur')) {
+                  WatermarkIcon = Sun;
+                } else if (
+                  kategori === 'Rapor' ||
+                  agendaLower.includes('rapor') ||
+                  agendaLower.includes('ukk') ||
+                  agendaLower.includes('kompetensi')
+                ) {
+                  WatermarkIcon = Award;
+                } else if (
+                  kategori === 'Penilaian' ||
+                  agendaLower.includes('sas') ||
+                  agendaLower.includes('sts') ||
+                  agendaLower.includes('sat') ||
+                  agendaLower.includes('ujian') ||
+                  agendaLower.includes('sumatif') ||
+                  agendaLower.includes('asesmen')
+                ) {
+                  WatermarkIcon = ClipboardCheck;
+                } else if (
+                  agendaLower.includes('mpls') ||
+                  agendaLower.includes('pengenalan') ||
+                  agendaLower.includes('pkl') ||
+                  agendaLower.includes('pembekalan')
+                ) {
+                  WatermarkIcon = GraduationCap;
+                } else {
+                  WatermarkIcon = BookOpen;
+                }
+              }
+
+              return (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none select-none absolute -right-4 sm:right-8 top-1/2 -translate-y-1/2 flex items-center justify-center z-0"
+                >
+                  <div className="relative flex items-center justify-center">
+                    <div className="absolute w-44 h-44 sm:w-64 sm:h-64 rounded-full border border-white/[0.06]" />
+                    <div className="absolute w-32 h-32 sm:w-48 sm:h-48 rounded-full border border-dashed border-white/[0.08]" />
+                    <WatermarkIcon
+                      strokeWidth={1.35}
+                      className="w-36 h-36 sm:w-48 sm:h-48 lg:w-56 lg:h-56 text-white/[0.09] sm:text-white/[0.12] -rotate-12"
+                    />
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="relative z-10">
               {/* Main Hero Ongoing Academic Activity */}
@@ -2007,6 +2136,95 @@ export default function App() {
                 <ArrowRight className="w-4 h-4" />
               </div>
             </a>
+          </div>
+
+          {/* Bagian Berita & Pengumuman Terbaru (Beranda) */}
+          <div id="beranda-berita-section" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                  <Newspaper className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-extrabold text-navy-900 dark:text-white leading-tight">
+                    Berita &amp; Pengumuman Terbaru
+                  </h3>
+                  <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+                    Informasi resmi kegiatan akademik dan kurikulum SMKN 6 Garut
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {isAdminLoggedIn && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBeritaEditId(null);
+                      setBeritaModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Tambah Berita
+                  </button>
+                )}
+                <a
+                  href={TAB_PATHS.berita}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    switchTab('berita');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-sky-400 text-xs font-bold text-sky-700 dark:text-sky-300 shadow-sm transition-all"
+                >
+                  <span>Semua Berita</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+
+            {beritaData.length === 0 ? (
+              <div className="glass-card rounded-2xl p-8 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                Belum ada berita atau pengumuman yang dipublikasikan.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {beritaData.slice(0, 3).map((item) => (
+                  <article
+                    key={item.id}
+                    onClick={() => setActiveBeritaDetail(item)}
+                    className="cursor-pointer glass-card rounded-2xl p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${beritaKatColors[item.kategori]}`}
+                        >
+                          {item.kategori}
+                        </span>
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          {item.tanggal}
+                        </span>
+                      </div>
+                      <h4 className="text-sm sm:text-base font-extrabold text-navy-900 dark:text-white leading-snug line-clamp-2">
+                        {item.judul}
+                      </h4>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
+                        {item.ringkasan}
+                      </p>
+                    </div>
+                    <div className="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs font-bold text-sky-600 dark:text-sky-400">
+                      <span className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400 max-w-[60%]">
+                        {item.penulis}
+                      </span>
+                      <span className="inline-flex items-center gap-1 shrink-0">
+                        Baca <ArrowRight className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
@@ -4166,6 +4384,218 @@ export default function App() {
             )}
           </div>
         </section>
+
+        {/* ========================================================= */}
+        {/* TAB 8: BERITA & PENGUMUMAN KURIKULUM                      */}
+        {/* ========================================================= */}
+        <section
+          id="tab-berita"
+          className={`tab-content space-y-6 ${
+            currentActiveTab === 'berita' ? '' : 'hidden'
+          }`}
+        >
+          <div className="glass-card rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-700">
+              <div>
+                <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-sky-600 text-white">
+                  BERITA &amp; PENGUMUMAN
+                </span>
+                <h2 className="text-xl sm:text-2xl font-bold text-navy-900 dark:text-white mt-1.5">
+                  Berita Akademik &amp; Informasi Kurikulum
+                </h2>
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  Kabar terbaru seputar kegiatan KBM, asesmen, prestasi siswa,
+                  dan pengumuman resmi SMKN 6 Garut.
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    id="search-berita"
+                    value={searchBerita}
+                    onChange={(e) => setSearchBerita(e.target.value)}
+                    placeholder="Cari berita atau penulis..."
+                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+                  {searchBerita && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchBerita('')}
+                      aria-label="Hapus pencarian berita"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                <select
+                  id="filter-berita-kategori"
+                  value={filterBeritaKategori}
+                  onChange={(e) => setFilterBeritaKategori(e.target.value)}
+                  className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold focus:ring-2 focus:ring-sky-500 outline-none"
+                >
+                  <option value="ALL">Semua Kategori</option>
+                  <option value="Pengumuman">Pengumuman</option>
+                  <option value="Akademik">Akademik</option>
+                  <option value="Kegiatan">Kegiatan</option>
+                  <option value="Prestasi">Prestasi</option>
+                </select>
+              </div>
+            </div>
+
+            {isAdminLoggedIn && (
+              <div
+                id="admin-berita-controls"
+                className="flex p-4 rounded-2xl bg-sky-50/90 dark:bg-slate-900/80 border border-sky-200 dark:border-sky-800/60 flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
+                    <Newspaper className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">
+                      Pengelolaan Berita &amp; Pengumuman (Mode Admin)
+                    </p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      Tambah, perbarui, atau hapus artikel berita yang tampil di
+                      Beranda dan halaman Berita.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBeritaEditId(null);
+                      setBeritaModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" />+ Tambah Berita
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateBeritaData(
+                        JSON.parse(JSON.stringify(defaultBeritaData)),
+                        DEFAULT_SOURCE_LABEL
+                      );
+                      showToast('Daftar berita dikembalikan ke data awal.');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reset
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {filteredBerita.length === 0 ? (
+              <div className="py-12 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/30 space-y-3">
+                <p className="text-sm font-bold text-navy-900 dark:text-white">
+                  Berita Tidak Ditemukan
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Ubah kata kunci pencarian atau pilih kategori berita lain.
+                </p>
+                {(searchBerita || filterBeritaKategori !== 'ALL') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchBerita('');
+                      setFilterBeritaKategori('ALL');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reset Filter Berita
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredBerita.map((item) => (
+                  <article
+                    key={item.id}
+                    onClick={() => setActiveBeritaDetail(item)}
+                    className="cursor-pointer p-5 rounded-2xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${beritaKatColors[item.kategori]}`}
+                        >
+                          {item.kategori}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {item.tanggal}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-extrabold text-navy-900 dark:text-white leading-snug">
+                        {item.judul}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
+                        {item.ringkasan}
+                      </p>
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                        <User className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                        <span className="truncate">{item.penulis}</span>
+                      </span>
+
+                      <div className="inline-flex items-center gap-1.5 shrink-0">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 dark:text-sky-400">
+                          Baca <ArrowRight className="w-3.5 h-3.5" />
+                        </span>
+                        {isAdminLoggedIn && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setBeritaEditId(item.id);
+                                setBeritaModalOpen(true);
+                              }}
+                              title="Edit Berita"
+                              className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 transition-colors"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const next = beritaData.filter(
+                                  (b) => b.id !== item.id
+                                );
+                                updateBeritaData(
+                                  next,
+                                  'Edit Manual Admin Kurikulum'
+                                );
+                                showToast('Berita berhasil dihapus.');
+                              }}
+                              title="Hapus Berita"
+                              className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
       </main>
 
       {/* Footer */}
@@ -4242,6 +4672,11 @@ export default function App() {
             saveCurriculumModule(
               'drive',
               syncedFolders,
+              'Database Firestore Kurikulum'
+            ),
+            saveCurriculumModule(
+              'berita',
+              beritaData,
               'Database Firestore Kurikulum'
             ),
           ]);
@@ -4431,6 +4866,34 @@ export default function App() {
           setLogoModalOpen(false);
           showToast('Logo dan warna gradien header berhasil diperbarui.');
         }}
+      />
+
+      <BeritaModal
+        isOpen={beritaModalOpen}
+        initialData={
+          beritaEditId !== null
+            ? beritaData.find((b) => b.id === beritaEditId) || null
+            : null
+        }
+        onClose={() => setBeritaModalOpen(false)}
+        onSave={(newItem) => {
+          const next =
+            beritaEditId !== null
+              ? beritaData.map((b) => (b.id === beritaEditId ? newItem : b))
+              : [newItem, ...beritaData];
+          updateBeritaData(next, 'Edit Manual Admin Kurikulum');
+          showToast(
+            beritaEditId !== null
+              ? 'Berita berhasil diperbarui.'
+              : 'Berita baru berhasil diterbitkan.'
+          );
+          setBeritaModalOpen(false);
+        }}
+      />
+
+      <BeritaDetailModal
+        berita={activeBeritaDetail}
+        onClose={() => setActiveBeritaDetail(null)}
       />
 
       {/* Toast Notification */}

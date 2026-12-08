@@ -5,7 +5,8 @@ export type TabId =
   | 'staff'
   | 'nilai'
   | 'dokumen'
-  | 'walikelas';
+  | 'walikelas'
+  | 'berita';
 
 export interface KalenderItem {
   tanggal: string;
@@ -75,6 +76,16 @@ export interface DriveFolderItem {
   files: DriveFileItem[];
 }
 
+export interface BeritaItem {
+  id: number;
+  judul: string;
+  kategori: 'Pengumuman' | 'Akademik' | 'Prestasi' | 'Kegiatan';
+  tanggal: string;
+  penulis: string;
+  ringkasan: string;
+  isi: string;
+}
+
 export const STORAGE_KEYS = {
   KALENDER: 'smkn6garut_kalender_akademik_v1',
   KALENDER_SOURCE: 'smkn6garut_kalender_source_v1',
@@ -86,6 +97,7 @@ export const STORAGE_KEYS = {
   WALIKELAS: 'smkn6garut_wali_kelas_v1',
   WALIKELAS_SOURCE: 'smkn6garut_wali_kelas_source_v1',
   DRIVE: 'smkn6garut_hasil_ujian_drive_v5',
+  BERITA: 'smkn6garut_berita_kurikulum_v1',
   ADMIN: 'smkn6garut_admin_logged_in_v1',
   THEME: 'smkn6garut_theme_v1',
 };
@@ -571,3 +583,37 @@ export const defaultDriveFolders: DriveFolderItem[] = [
     ],
   },
 ];
+
+export const defaultBeritaData: BeritaItem[] = [
+  {
+    id: 1,
+    judul: 'Pelaksanaan Sumatif Akhir Semester (SAS) Ganjil TA 2026/2027',
+    kategori: 'Akademik',
+    tanggal: '07 Desember 2026',
+    penulis: 'Waka Kurikulum SMKN 6 Garut',
+    ringkasan:
+      'Ujian SAS Ganjil dilaksanakan secara terpadu berbasis CBT dan praktik bengkel/laboratorium mulai 7 hingga 12 Desember 2026.',
+    isi: 'Pelaksanaan Sumatif Akhir Semester (SAS) Ganjil Tahun Ajaran 2026/2027 di SMKN 6 Garut berlangsung pada 7–12 Desember 2026 untuk seluruh tingkat Kelas X, XI, dan XII pada konsentrasi keahlian TJKT/TKJ, TKR, TSM, dan RPL. Seluruh peserta didik diwajibkan hadir 15 menit sebelum sesi dimulai dengan membawa kartu peserta ujian dan mematuhi tata tertib ruang ujian maupun bengkel praktik.',
+  },
+  {
+    id: 2,
+    judul: 'Jadwal Pengolahan Nilai e-Rapor dan Rapat Pleno Kenaikan/Ketuntasan',
+    kategori: 'Pengumuman',
+    tanggal: '05 Desember 2026',
+    penulis: 'Tim Kurikulum & Operator Dapodik',
+    ringkasan:
+      'Batas akhir input nilai SAS dan verifikasi ketuntasan KKTP oleh guru mata pelajaran serta wali kelas ditetapkan hingga 17 Desember 2026.',
+    isi: 'Menindaklanjuti kalender akademik semester ganjil, guru mata pelajaran dan wali kelas diharapkan menyelesaikan proses remedial, pengolahan nilai akhir, serta sinkronisasi e-Rapor sebelum Rapat Pleno Dewan Guru pada 17 Desember 2026. Pembagian rapor semester ganjil kepada orang tua/wali peserta didik dijadwalkan pada Sabtu, 19 Desember 2026.',
+  },
+  {
+    id: 3,
+    judul: 'Sosialisasi Persiapan Uji Kompetensi Kejuruan (UKK) Kelas XII',
+    kategori: 'Kegiatan',
+    tanggal: '28 November 2026',
+    penulis: 'Koordinator Program Keahlian',
+    ringkasan:
+      'Pembekalan skema sertifikasi LSP-P1 dan penguji eksternal DUDI bagi siswa kelas XII seluruh jurusan telah dilaksanakan di Aula SMKN 6 Garut.',
+    isi: 'Bidang Kurikulum bersama masing-masing Kepala Program Keahlian telah menyelenggarakan sosialisasi kesiapan Uji Kompetensi Kejuruan (UKK) Tahun Ajaran 2026/2027. Kegiatan ini memetakan standar kompetensi industri mitra (DUDI), jadwal pra-UKK, serta kelengkapan portofolio praktik peserta didik kelas XII sebelum pelaksanaan Try Out pada Maret 2027.',
+  },
+];
+

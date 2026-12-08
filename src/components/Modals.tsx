@@ -8,6 +8,9 @@ import {
   RotateCcw,
   Image as ImageIcon,
   Palette,
+  Newspaper,
+  CalendarDays,
+  User,
 } from 'lucide-react';
 import {
   KalenderItem,
@@ -17,6 +20,7 @@ import {
   WaliKelasItem,
   DriveFolderItem,
   DriveFileItem,
+  BeritaItem,
 } from '../data/defaultData';
 import { getDriveAccessToken, signInWithGoogleAndGetToken } from '../firebase';
 import {
@@ -1923,5 +1927,286 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
     </div>
   );
 };
+
+interface BeritaModalProps {
+  isOpen: boolean;
+  initialData: BeritaItem | null;
+  onClose: () => void;
+  onSave: (item: BeritaItem) => void;
+}
+
+export const BeritaModal: React.FC<BeritaModalProps> = ({
+  isOpen,
+  initialData,
+  onClose,
+  onSave,
+}) => {
+  const [judul, setJudul] = useState('');
+  const [kategori, setKategori] =
+    useState<BeritaItem['kategori']>('Pengumuman');
+  const [tanggal, setTanggal] = useState('');
+  const [penulis, setPenulis] = useState('Waka Kurikulum SMKN 6 Garut');
+  const [ringkasan, setRingkasan] = useState('');
+  const [isi, setIsi] = useState('');
+
+  useEffect(() => {
+    if (initialData) {
+      setJudul(initialData.judul);
+      setKategori(initialData.kategori);
+      setTanggal(initialData.tanggal);
+      setPenulis(initialData.penulis);
+      setRingkasan(initialData.ringkasan);
+      setIsi(initialData.isi);
+    } else {
+      const todayStr = new Intl.DateTimeFormat('id-ID', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      }).format(new Date());
+      setJudul('');
+      setKategori('Pengumuman');
+      setTanggal(todayStr);
+      setPenulis('Waka Kurikulum SMKN 6 Garut');
+      setRingkasan('');
+      setIsi('');
+    }
+  }, [initialData, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanRingkasan = ringkasan.trim() || isi.trim().slice(0, 160);
+    onSave({
+      id: initialData ? initialData.id : Date.now(),
+      judul: judul.trim().slice(0, 200),
+      kategori,
+      tanggal: tanggal.trim().slice(0, 64),
+      penulis: penulis.trim().slice(0, 128) || 'Admin Kurikulum',
+      ringkasan: cleanRingkasan.slice(0, 320),
+      isi: isi.trim().slice(0, 4000),
+    });
+  };
+
+  return (
+    <div
+      id="berita-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
+    >
+      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2">
+            <Newspaper className="w-5 h-5 text-blue-100" />
+            <h3 className="text-base font-bold">
+              {initialData
+                ? 'Edit Berita & Pengumuman'
+                : 'Tambah Berita & Pengumuman'}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-white/15 text-blue-100 hover:text-white"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form
+          onSubmit={handleSubmit}
+          className="p-5 space-y-4 overflow-y-auto"
+        >
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Judul Berita / Pengumuman
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={200}
+              value={judul}
+              onChange={(e) => setJudul(e.target.value)}
+              placeholder="Contoh: Jadwal Pelaksanaan Uji Kompetensi Kejuruan..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Kategori
+              </label>
+              <select
+                value={kategori}
+                onChange={(e) =>
+                  setKategori(e.target.value as BeritaItem['kategori'])
+                }
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+              >
+                <option value="Pengumuman">Pengumuman</option>
+                <option value="Akademik">Akademik</option>
+                <option value="Kegiatan">Kegiatan</option>
+                <option value="Prestasi">Prestasi</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Tanggal Terbit
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={64}
+                value={tanggal}
+                onChange={(e) => setTanggal(e.target.value)}
+                placeholder="07 Desember 2026"
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Penulis / Sumber
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={128}
+                value={penulis}
+                onChange={(e) => setPenulis(e.target.value)}
+                placeholder="Waka Kurikulum"
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Ringkasan Singkat
+            </label>
+            <textarea
+              rows={2}
+              required
+              maxLength={320}
+              value={ringkasan}
+              onChange={(e) => setRingkasan(e.target.value)}
+              placeholder="Ringkasan singkat yang ditampilkan di kartu berita..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none resize-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Isi Berita Lengkap
+            </label>
+            <textarea
+              rows={5}
+              required
+              maxLength={4000}
+              value={isi}
+              onChange={(e) => setIsi(e.target.value)}
+              placeholder="Tulis informasi lengkap berita atau pengumuman di sini..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm"
+            >
+              Simpan Berita
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+interface BeritaDetailModalProps {
+  berita: BeritaItem | null;
+  onClose: () => void;
+}
+
+export const BeritaDetailModal: React.FC<BeritaDetailModalProps> = ({
+  berita,
+  onClose,
+}) => {
+  if (!berita) return null;
+
+  return (
+    <div
+      id="berita-detail-modal"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm no-print"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+      >
+        <div className="px-5 py-4 bg-gradient-to-r from-[#091221] via-[#1E3A8A] to-[#1D4ED8] text-white flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Newspaper className="w-5 h-5 text-sky-300 shrink-0" />
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/15 border border-white/20 text-white">
+              {berita.kategori}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup detail berita"
+            className="p-1.5 rounded-lg hover:bg-white/15 text-blue-100 hover:text-white shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-5 sm:p-6 space-y-4 overflow-y-auto">
+          <div className="space-y-2">
+            <h3 className="text-lg sm:text-2xl font-extrabold text-navy-900 dark:text-white leading-snug">
+              {berita.judul}
+            </h3>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <CalendarDays className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                {berita.tanggal}
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <User className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                {berita.penulis}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-sky-50/80 dark:bg-slate-800/70 border border-sky-200/80 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 leading-relaxed">
+            {berita.ringkasan}
+          </div>
+
+          <div className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+            {berita.isi}
+          </div>
+        </div>
+
+        <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex justify-end shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2 rounded-xl bg-navy-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-700 text-white text-xs font-bold transition-colors"
+          >
+            Tutup
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 
 
