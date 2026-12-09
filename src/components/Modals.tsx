@@ -1527,8 +1527,14 @@ interface LogoSettingsModalProps {
   defaultLogoUrl: string;
   currentGradient: HeaderGradientColors;
   defaultGradient: HeaderGradientColors;
+  currentHeroBgUrl: string;
+  defaultHeroBgUrl: string;
   onClose: () => void;
-  onSave: (newLogoUrl: string, newGradient: HeaderGradientColors) => void;
+  onSave: (
+    newLogoUrl: string,
+    newGradient: HeaderGradientColors,
+    newHeroBgUrl: string
+  ) => void;
 }
 
 export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
@@ -1537,6 +1543,8 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
   defaultLogoUrl,
   currentGradient,
   defaultGradient,
+  currentHeroBgUrl,
+  defaultHeroBgUrl,
   onClose,
   onSave,
 }) => {
@@ -1545,9 +1553,77 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
   const [gradFrom, setGradFrom] = useState(currentGradient.from);
   const [gradVia, setGradVia] = useState(currentGradient.via);
   const [gradTo, setGradTo] = useState(currentGradient.to);
+  const [heroBgInput, setHeroBgInput] = useState(currentHeroBgUrl);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isProcessingHeroBg, setIsProcessingHeroBg] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const heroBgFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleHeroBgFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setErrorMsg('Pilih file gambar background yang valid (.png, .jpg, .webp).');
+      e.target.value = '';
+      return;
+    }
+    setErrorMsg(null);
+    setIsProcessingHeroBg(true);
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const result = event.target?.result;
+      if (typeof result !== 'string') {
+        setIsProcessingHeroBg(false);
+        return;
+      }
+      if (file.type === 'image/svg+xml') {
+        setHeroBgInput(result);
+        setIsProcessingHeroBg(false);
+        return;
+      }
+      const img = new window.Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1200;
+          let width = img.width || maxDim;
+          let height = img.height || maxDim;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            setHeroBgInput(dataUrl);
+          } else {
+            setHeroBgInput(result);
+          }
+        } catch {
+          setHeroBgInput(result);
+        } finally {
+          setIsProcessingHeroBg(false);
+        }
+      };
+      img.onerror = () => {
+        setErrorMsg('Gagal memuat file gambar background.');
+        setIsProcessingHeroBg(false);
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -1558,10 +1634,11 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
       setGradFrom(currentGradient.from);
       setGradVia(currentGradient.via);
       setGradTo(currentGradient.to);
+      setHeroBgInput(currentHeroBgUrl);
       setErrorMsg(null);
       setIsProcessing(false);
     }
-  }, [isOpen, currentLogoUrl, currentGradient]);
+  }, [isOpen, currentLogoUrl, currentGradient, currentHeroBgUrl]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1650,11 +1727,15 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const finalLogo = (urlInput.trim() || previewUrl || defaultLogoUrl).trim();
-    onSave(finalLogo, {
-      from: gradFrom || defaultGradient.from,
-      via: gradVia || defaultGradient.via,
-      to: gradTo || defaultGradient.to,
-    });
+    onSave(
+      finalLogo,
+      {
+        from: gradFrom || defaultGradient.from,
+        via: gradVia || defaultGradient.via,
+        to: gradTo || defaultGradient.to,
+      },
+      heroBgInput.trim() || defaultHeroBgUrl
+    );
   };
 
   return (
@@ -1904,6 +1985,71 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                 className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono focus:ring-2 focus:ring-sky-500 outline-none"
               />
             </div>
+          </div>
+
+          {/* Bagian 3: Latar Belakang Hero Beranda */}
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-navy-900 dark:text-white flex items-center gap-1.5">
+                <ImageIcon className="w-4 h-4 text-sky-600" />
+                Latar Belakang (Background) Hero Beranda
+              </label>
+              <button
+                type="button"
+                onClick={() => setHeroBgInput(defaultHeroBgUrl)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Default Background
+              </button>
+            </div>
+
+            <input
+              ref={heroBgFileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml"
+              onChange={handleHeroBgFileChange}
+              className="hidden"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={isProcessingHeroBg}
+                onClick={() => heroBgFileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-60"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                {isProcessingHeroBg
+                  ? 'Memproses Gambar...'
+                  : 'Unggah Background dari Perangkat'}
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                Atau Masukkan URL Gambar Background:
+              </label>
+              <input
+                type="text"
+                value={heroBgInput}
+                onChange={(e) => setHeroBgInput(e.target.value)}
+                placeholder="https://images.unsplash.com/..."
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono focus:ring-2 focus:ring-sky-500 outline-none"
+              />
+            </div>
+
+            {heroBgInput.trim() && (
+              <div className="h-28 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 relative">
+                <img
+                  src={heroBgInput.trim()}
+                  alt="Pratinjau Background"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-br from-black/50 to-transparent flex items-end p-2">
+                  <span className="text-[10px] font-bold text-white px-2 py-0.5 rounded bg-black/40">Pratinjau Latar Belakang</span>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
