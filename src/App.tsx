@@ -1715,7 +1715,15 @@ export default function App() {
             currentActiveTab === 'beranda' ? '' : 'hidden'
           }`}
         >
-          <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-8 bg-gradient-to-br from-[#091221] via-[#1E3A8A] to-[#1D4ED8] text-white shadow-xl border border-white/15">
+          <div 
+            className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-8 text-white shadow-xl border border-white/15 bg-cover bg-center"
+            style={{
+              backgroundImage: `url('https://images.unsplash.com/photo-1523050854058-8df90110c9f1?q=80&w=1600&auto=format&fit=crop')`,
+            }}
+          >
+            {/* Double Background Gradient Overlay Layer */}
+            <div className="absolute inset-0 bg-gradient-to-br from-[#091221]/92 via-[#1E3A8A]/88 to-[#1D4ED8]/92 backdrop-blur-[1px]" />
+
             {/* Decorative Subtle Grid & Glow */}
             <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-400/20 blur-3xl" />
             <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-indigo-500/20 blur-3xl" />
