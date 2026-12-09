@@ -1482,6 +1482,27 @@ export interface HeaderGradientColors {
   from: string;
   via: string;
   to: string;
+  opacity?: number;
+}
+
+function normalizeHexColor(val: string, fallback: string): string {
+  const cleaned = val.trim();
+  if (/^#[0-9A-Fa-f]{6}$/.test(cleaned)) return cleaned;
+  if (/^[0-9A-Fa-f]{6}$/.test(cleaned)) return `#${cleaned}`;
+  if (/^#[0-9A-Fa-f]{3}$/.test(cleaned)) {
+    const [, r, g, b] = cleaned;
+    return `#${r}${r}${g}${g}${b}${b}`;
+  }
+  return fallback;
+}
+
+function hexToRgba(hex: string, alpha: number, fallback = '#091221'): string {
+  const norm = normalizeHexColor(hex, fallback).slice(1);
+  const r = parseInt(norm.slice(0, 2), 16);
+  const g = parseInt(norm.slice(2, 4), 16);
+  const b = parseInt(norm.slice(4, 6), 16);
+  const safeAlpha = Math.max(0, Math.min(1, alpha));
+  return `rgba(${r}, ${g}, ${b}, ${safeAlpha})`;
 }
 
 const HEADER_GRADIENT_PRESETS: {
@@ -1562,6 +1583,9 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
   const [heroGradFrom, setHeroGradFrom] = useState(currentHeroGradient.from);
   const [heroGradVia, setHeroGradVia] = useState(currentHeroGradient.via);
   const [heroGradTo, setHeroGradTo] = useState(currentHeroGradient.to);
+  const [heroGradOpacity, setHeroGradOpacity] = useState<number>(
+    currentHeroGradient.opacity ?? 78
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isProcessingHeroBg, setIsProcessingHeroBg] = useState(false);
@@ -1646,8 +1670,10 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
       setHeroGradFrom(currentHeroGradient.from);
       setHeroGradVia(currentHeroGradient.via);
       setHeroGradTo(currentHeroGradient.to);
+      setHeroGradOpacity(currentHeroGradient.opacity ?? 78);
       setErrorMsg(null);
       setIsProcessing(false);
+      setIsProcessingHeroBg(false);
     }
   }, [isOpen, currentLogoUrl, currentGradient, currentHeroBgUrl, currentHeroGradient]);
 
@@ -1741,15 +1767,16 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
     onSave(
       finalLogo,
       {
-        from: gradFrom || defaultGradient.from,
-        via: gradVia || defaultGradient.via,
-        to: gradTo || defaultGradient.to,
+        from: normalizeHexColor(gradFrom, defaultGradient.from),
+        via: normalizeHexColor(gradVia, defaultGradient.via),
+        to: normalizeHexColor(gradTo, defaultGradient.to),
       },
       heroBgInput.trim() || defaultHeroBgUrl,
       {
-        from: heroGradFrom || defaultHeroGradient.from,
-        via: heroGradVia || defaultHeroGradient.via,
-        to: heroGradTo || defaultHeroGradient.to,
+        from: normalizeHexColor(heroGradFrom, defaultHeroGradient.from),
+        via: normalizeHexColor(heroGradVia, defaultHeroGradient.via),
+        to: normalizeHexColor(heroGradTo, defaultHeroGradient.to),
+        opacity: heroGradOpacity,
       }
     );
   };
@@ -1764,7 +1791,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
           <div className="flex items-center gap-2">
             <Palette className="w-5 h-5 text-blue-100" />
             <h3 className="text-base font-bold">
-              Pengaturan Logo & Warna Gradien Header
+              Pengaturan Logo, Header &amp; Hero Beranda
             </h3>
           </div>
           <button
@@ -2054,18 +2081,28 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
               />
             </div>
 
-            {heroBgInput.trim() && (
-              <div className="h-28 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 relative">
+            <div className="h-32 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 relative bg-slate-900">
+              {(heroBgInput.trim() || defaultHeroBgUrl) && (
                 <img
-                  src={heroBgInput.trim()}
-                  alt="Pratinjau Background"
+                  src={heroBgInput.trim() || defaultHeroBgUrl}
+                  alt="Pratinjau Background Hero"
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-br from-black/50 to-transparent flex items-end p-2">
-                  <span className="text-[10px] font-bold text-white px-2 py-0.5 rounded bg-black/40">Pratinjau Latar Belakang</span>
-                </div>
+              )}
+              <div
+                className="absolute inset-0 flex flex-col justify-end p-3 text-white transition-all"
+                style={{
+                  backgroundImage: `linear-gradient(to bottom right, ${hexToRgba(heroGradFrom, heroGradOpacity / 100, defaultHeroGradient.from)}, ${hexToRgba(heroGradVia, Math.max(0.1, heroGradOpacity / 100 - 0.06), defaultHeroGradient.via)}, ${hexToRgba(heroGradTo, heroGradOpacity / 100, defaultHeroGradient.to)})`,
+                }}
+              >
+                <span className="inline-block w-fit text-[10px] font-bold text-white px-2 py-0.5 rounded bg-white/20 backdrop-blur-sm mb-1">
+                  Pratinjau Double Background Hero
+                </span>
+                <p className="text-xs font-extrabold text-white drop-shadow-sm">
+                  Kalender &amp; Kegiatan Akademik Berlangsung
+                </p>
               </div>
-            )}
+            </div>
           </div>
 
           {/* Bagian 4: Warna Gradien Overlay Hero Beranda */}
@@ -2081,12 +2118,66 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                   setHeroGradFrom(defaultHeroGradient.from);
                   setHeroGradVia(defaultHeroGradient.via);
                   setHeroGradTo(defaultHeroGradient.to);
+                  setHeroGradOpacity(defaultHeroGradient.opacity ?? 78);
                 }}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors"
               >
                 <RotateCcw className="w-3 h-3" />
                 Reset Gradien Hero
               </button>
+            </div>
+
+            {/* Preset Gradien Cepat untuk Hero */}
+            <div>
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2">
+                Preset Warna Gradien Hero:
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {[
+                  {
+                    name: 'Standar Hero',
+                    colors: defaultHeroGradient,
+                    badgeStyle: `linear-gradient(to right, ${defaultHeroGradient.from}, ${defaultHeroGradient.via}, ${defaultHeroGradient.to})`,
+                  },
+                  ...HEADER_GRADIENT_PRESETS.slice(0, 5).map((p) => ({
+                    name: p.name,
+                    colors: p.colors,
+                    badgeStyle: `linear-gradient(to right, ${p.colors.from}, ${p.colors.via}, ${p.colors.to})`,
+                  })),
+                ].map((preset) => {
+                  const isSelected =
+                    heroGradFrom.toLowerCase() ===
+                      preset.colors.from.toLowerCase() &&
+                    heroGradVia.toLowerCase() ===
+                      preset.colors.via.toLowerCase() &&
+                    heroGradTo.toLowerCase() ===
+                      preset.colors.to.toLowerCase();
+                  return (
+                    <button
+                      key={`hero-${preset.name}`}
+                      type="button"
+                      onClick={() => {
+                        setHeroGradFrom(preset.colors.from);
+                        setHeroGradVia(preset.colors.via);
+                        setHeroGradTo(preset.colors.to);
+                      }}
+                      className={`p-2 rounded-xl border text-left transition-all flex items-center gap-2 ${
+                        isSelected
+                          ? 'border-sky-500 bg-sky-50/80 dark:bg-sky-900/30 ring-2 ring-sky-500/30'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300'
+                      }`}
+                    >
+                      <span
+                        className="w-6 h-6 rounded-lg shrink-0 shadow-inner border border-white/30"
+                        style={{ backgroundImage: preset.badgeStyle }}
+                      />
+                      <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 leading-tight truncate">
+                        {preset.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2.5">
@@ -2097,7 +2188,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                 <div className="flex items-center gap-1.5">
                   <input
                     type="color"
-                    value={heroGradFrom}
+                    value={normalizeHexColor(heroGradFrom, defaultHeroGradient.from)}
                     onChange={(e) => setHeroGradFrom(e.target.value)}
                     className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent p-0 shrink-0"
                   />
@@ -2118,7 +2209,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                 <div className="flex items-center gap-1.5">
                   <input
                     type="color"
-                    value={heroGradVia}
+                    value={normalizeHexColor(heroGradVia, defaultHeroGradient.via)}
                     onChange={(e) => setHeroGradVia(e.target.value)}
                     className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent p-0 shrink-0"
                   />
@@ -2139,7 +2230,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                 <div className="flex items-center gap-1.5">
                   <input
                     type="color"
-                    value={heroGradTo}
+                    value={normalizeHexColor(heroGradTo, defaultHeroGradient.to)}
                     onChange={(e) => setHeroGradTo(e.target.value)}
                     className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent p-0 shrink-0"
                   />
@@ -2151,6 +2242,29 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                     className="w-full text-[11px] font-mono font-bold text-slate-700 dark:text-slate-200 bg-transparent outline-none uppercase"
                   />
                 </div>
+              </div>
+            </div>
+
+            {/* Opasitas / Kepekatan Overlay Gradien */}
+            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                <span>Kepekatan Overlay Gradien (agar foto terlihat jelas)</span>
+                <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 font-mono">
+                  {heroGradOpacity}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={20}
+                max={95}
+                step={1}
+                value={heroGradOpacity}
+                onChange={(e) => setHeroGradOpacity(Number(e.target.value))}
+                className="w-full accent-sky-600 cursor-pointer"
+              />
+              <div className="flex justify-between text-[10px] text-slate-400">
+                <span>20% (Foto Sangat Jelas)</span>
+                <span>95% (Gradien Pekat)</span>
               </div>
             </div>
           </div>
@@ -2165,7 +2279,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isProcessing}
+              disabled={isProcessing || isProcessingHeroBg}
               className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm disabled:opacity-60"
             >
               Simpan Pengaturan

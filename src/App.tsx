@@ -145,7 +145,26 @@ const DEFAULT_HERO_GRADIENT: HeaderGradientColors = {
   from: '#091221',
   via: '#1E3A8A',
   to: '#1D4ED8',
+  opacity: 78,
 };
+
+function hexToRgba(hex: string, alpha: number, fallback = '#091221'): string {
+  const cleaned = (hex || '').trim();
+  let norm = fallback.slice(1);
+  if (/^#[0-9A-Fa-f]{6}$/.test(cleaned)) {
+    norm = cleaned.slice(1);
+  } else if (/^[0-9A-Fa-f]{6}$/.test(cleaned)) {
+    norm = cleaned;
+  } else if (/^#[0-9A-Fa-f]{3}$/.test(cleaned)) {
+    const [, r, g, b] = cleaned;
+    norm = `${r}${r}${g}${g}${b}${b}`;
+  }
+  const r = parseInt(norm.slice(0, 2), 16);
+  const g = parseInt(norm.slice(2, 4), 16);
+  const b = parseInt(norm.slice(4, 6), 16);
+  const safeAlpha = Math.max(0, Math.min(1, alpha));
+  return `rgba(${r}, ${g}, ${b}, ${safeAlpha})`;
+}
 
 const TAB_PATHS: Record<TabId, string> = {
   beranda: '/',
@@ -482,10 +501,13 @@ export default function App() {
             from: parsed.from,
             via: parsed.via,
             to: parsed.to,
+            opacity: typeof parsed.opacity === 'number' ? parsed.opacity : 78,
           };
         }
       }
-    } catch {}
+    } catch {
+      // Ignore parse error
+    }
     return DEFAULT_HERO_GRADIENT;
   });
 
@@ -633,6 +655,11 @@ export default function App() {
             headerFrom?: string;
             headerVia?: string;
             headerTo?: string;
+            heroBgUrl?: string;
+            heroGradFrom?: string;
+            heroGradVia?: string;
+            heroGradTo?: string;
+            heroGradOpacity?: number;
           }>('settings'),
         ]);
 
@@ -673,6 +700,18 @@ export default function App() {
               from: s.headerFrom,
               via: s.headerVia,
               to: s.headerTo,
+            });
+          }
+          if (s.heroBgUrl) {
+            setHeroBgUrl(s.heroBgUrl);
+          }
+          if (s.heroGradFrom && s.heroGradVia && s.heroGradTo) {
+            setHeroGradient({
+              from: s.heroGradFrom,
+              via: s.heroGradVia,
+              to: s.heroGradTo,
+              opacity:
+                typeof s.heroGradOpacity === 'number' ? s.heroGradOpacity : 78,
             });
           }
         }
@@ -875,6 +914,26 @@ export default function App() {
     root.style.setProperty('--header-grad-to', headerGradient.to);
   }, [headerGradient]);
 
+  // Persist Hero Background & Gradient to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(HERO_BG_STORAGE_KEY, heroBgUrl);
+    } catch {
+      // Ignore storage error
+    }
+  }, [heroBgUrl]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        HERO_GRADIENT_STORAGE_KEY,
+        JSON.stringify(heroGradient)
+      );
+    } catch {
+      // Ignore storage error
+    }
+  }, [heroGradient]);
+
   const updateAppearanceSettings = (
     newLogoUrl: string,
     newGradient: HeaderGradientColors,
@@ -891,7 +950,9 @@ export default function App() {
         HERO_GRADIENT_STORAGE_KEY,
         JSON.stringify(newHeroGradient)
       );
-    } catch {}
+    } catch {
+      // Ignore storage error
+    }
     saveCurriculumModule(
       'settings',
       [
@@ -904,6 +965,7 @@ export default function App() {
           heroGradFrom: newHeroGradient.from,
           heroGradVia: newHeroGradient.via,
           heroGradTo: newHeroGradient.to,
+          heroGradOpacity: newHeroGradient.opacity ?? 78,
         },
       ],
       'Pengaturan Tampilan & Latar Belakang Admin'
@@ -1677,11 +1739,11 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setLogoModalOpen(true)}
-                    title="Pengaturan Logo & Warna Gradien Header"
+                    title="Pengaturan Logo, Gradien Header & Background Hero"
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/95 hover:bg-white text-blue-800 text-xs font-bold shadow-sm transition-all"
                   >
                     <Palette className="w-3.5 h-3.5 text-blue-700" />
-                    <span className="hidden sm:inline">Logo & Header</span>
+                    <span className="hidden sm:inline">Logo &amp; Hero</span>
                   </button>
                   <button
                     type="button"
@@ -1805,14 +1867,47 @@ export default function App() {
             currentActiveTab === 'beranda' ? '' : 'hidden'
           }`}
         >
-          <div 
-            className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-8 text-white shadow-xl border border-white/15 bg-cover bg-center"
-            style={{
-              backgroundImage: `linear-gradient(to bottom right, ${heroGradient.from}E6, ${heroGradient.via}E0, ${heroGradient.to}E6), url('${heroBgUrl}')`,
-            }}
-          >
-            {/* Double Background Gradient Overlay Layer */}
-            <div className="absolute inset-0 bg-gradient-to-br from-[#091221]/92 via-[#1E3A8A]/88 to-[#1D4ED8]/92 backdrop-blur-[1px]" />
+          <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-8 text-white shadow-xl border border-white/15 bg-slate-900">
+            {/* Layer 1: Latar Belakang Gambar Hero */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-cover bg-center transition-all duration-500"
+              style={{
+                backgroundImage: heroBgUrl ? `url("${heroBgUrl}")` : undefined,
+              }}
+            />
+
+            {/* Layer 2: Double Background Gradien Overlay Dinamis */}
+            {(() => {
+              const opacityVal =
+                typeof heroGradient.opacity === 'number'
+                  ? heroGradient.opacity
+                  : 78;
+              const alphaEdge = Math.max(0.15, Math.min(0.95, opacityVal / 100));
+              const alphaMid = Math.max(0.1, alphaEdge - 0.06);
+              return (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 backdrop-blur-[1px] transition-all duration-500"
+                  style={{
+                    backgroundImage: `linear-gradient(to bottom right, ${hexToRgba(heroGradient.from, alphaEdge, DEFAULT_HERO_GRADIENT.from)}, ${hexToRgba(heroGradient.via, alphaMid, DEFAULT_HERO_GRADIENT.via)}, ${hexToRgba(heroGradient.to, alphaEdge, DEFAULT_HERO_GRADIENT.to)})`,
+                  }}
+                />
+              );
+            })()}
+
+            {/* Tombol Pengaturan Cepat Hero (Khusus Admin) */}
+            {isAdminLoggedIn && (
+              <button
+                type="button"
+                onClick={() => setLogoModalOpen(true)}
+                title="Edit Background & Gradien Hero"
+                className="no-print absolute top-3.5 right-3.5 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 text-white text-[11px] font-bold shadow-sm transition-all"
+              >
+                <Palette className="w-3.5 h-3.5" />
+                <span>Atur Hero</span>
+              </button>
+            )}
 
             {/* Decorative Subtle Grid & Glow */}
             <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-400/20 blur-3xl" />
