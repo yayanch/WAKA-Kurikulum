@@ -106,6 +106,11 @@ import {
   extractDriveFolderId,
   DriveAuthExpiredError,
 } from './utils/googleDrive';
+import {
+  hexToRgba,
+  isHeroBackgroundLight,
+  measureImageLuminance,
+} from './utils/colorContrast';
 
 function loadFromStorage<T>(
   key: string,
@@ -147,24 +152,6 @@ const DEFAULT_HERO_GRADIENT: HeaderGradientColors = {
   to: '#1D4ED8',
   opacity: 78,
 };
-
-function hexToRgba(hex: string, alpha: number, fallback = '#091221'): string {
-  const cleaned = (hex || '').trim();
-  let norm = fallback.slice(1);
-  if (/^#[0-9A-Fa-f]{6}$/.test(cleaned)) {
-    norm = cleaned.slice(1);
-  } else if (/^[0-9A-Fa-f]{6}$/.test(cleaned)) {
-    norm = cleaned;
-  } else if (/^#[0-9A-Fa-f]{3}$/.test(cleaned)) {
-    const [, r, g, b] = cleaned;
-    norm = `${r}${r}${g}${g}${b}${b}`;
-  }
-  const r = parseInt(norm.slice(0, 2), 16);
-  const g = parseInt(norm.slice(2, 4), 16);
-  const b = parseInt(norm.slice(4, 6), 16);
-  const safeAlpha = Math.max(0, Math.min(1, alpha));
-  return `rgba(${r}, ${g}, ${b}, ${safeAlpha})`;
-}
 
 const TAB_PATHS: Record<TabId, string> = {
   beranda: '/',
@@ -548,6 +535,7 @@ export default function App() {
   >('table');
 
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+  const [heroBgLuminance, setHeroBgLuminance] = useState<number | null>(null);
 
   // Google Drive Live File Fetch State (access token stored in memory only)
   const [driveAccessToken, setDriveAccessToken] = useState<string | null>(() =>
@@ -933,6 +921,18 @@ export default function App() {
       // Ignore storage error
     }
   }, [heroGradient]);
+
+  useEffect(() => {
+    let cancelled = false;
+    measureImageLuminance(heroBgUrl).then((lum) => {
+      if (!cancelled) {
+        setHeroBgLuminance(lum);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [heroBgUrl]);
 
   const updateAppearanceSettings = (
     newLogoUrl: string,
@@ -1867,25 +1867,36 @@ export default function App() {
             currentActiveTab === 'beranda' ? '' : 'hidden'
           }`}
         >
-          <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-8 text-white shadow-xl border-0">
-            {/* Layer 1: Latar Belakang Gambar Hero */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-cover bg-center transition-all duration-500"
-              style={{
-                backgroundImage: heroBgUrl ? `url("${heroBgUrl}")` : undefined,
-              }}
-            />
+          {(() => {
+            const isHeroLight = isHeroBackgroundLight(
+              heroGradient,
+              heroBgLuminance
+            );
+            const opacityVal =
+              typeof heroGradient.opacity === 'number'
+                ? heroGradient.opacity
+                : 78;
+            const alphaEdge = Math.max(0.15, Math.min(0.95, opacityVal / 100));
+            const alphaMid = Math.max(0.1, alphaEdge - 0.06);
 
-            {/* Layer 2: Double Background Gradien Overlay Dinamis */}
-            {(() => {
-              const opacityVal =
-                typeof heroGradient.opacity === 'number'
-                  ? heroGradient.opacity
-                  : 78;
-              const alphaEdge = Math.max(0.15, Math.min(0.95, opacityVal / 100));
-              const alphaMid = Math.max(0.1, alphaEdge - 0.06);
-              return (
+            return (
+              <div
+                className={`relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-xl border-0 transition-colors duration-300 ${
+                  isHeroLight ? 'text-slate-900' : 'text-white'
+                }`}
+              >
+                {/* Layer 1: Latar Belakang Gambar Hero */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-cover bg-center transition-all duration-500"
+                  style={{
+                    backgroundImage: heroBgUrl
+                      ? `url("${heroBgUrl}")`
+                      : undefined,
+                  }}
+                />
+
+                {/* Layer 2: Double Background Gradien Overlay Dinamis */}
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 backdrop-blur-[1px] transition-all duration-500"
@@ -1893,169 +1904,261 @@ export default function App() {
                     backgroundImage: `linear-gradient(to bottom right, ${hexToRgba(heroGradient.from, alphaEdge, DEFAULT_HERO_GRADIENT.from)}, ${hexToRgba(heroGradient.via, alphaMid, DEFAULT_HERO_GRADIENT.via)}, ${hexToRgba(heroGradient.to, alphaEdge, DEFAULT_HERO_GRADIENT.to)})`,
                   }}
                 />
-              );
-            })()}
 
-            {/* Tombol Pengaturan Cepat Hero (Khusus Admin) */}
-            {isAdminLoggedIn && (
-              <button
-                type="button"
-                onClick={() => setLogoModalOpen(true)}
-                title="Edit Background & Gradien Hero"
-                className="no-print absolute top-3.5 right-3.5 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-[11px] font-bold shadow-sm transition-all"
-              >
-                <Palette className="w-3.5 h-3.5" />
-                <span>Atur Hero</span>
-              </button>
-            )}
-
-            {/* Watermark Sesuai Kegiatan yang Berlangsung (Bagian Kanan) */}
-            {(() => {
-              const active = heroKalenderInfo.activeItem;
-              const agendaLower = (active?.agenda || '').toLowerCase();
-              const kategori = active?.kategori;
-
-              let WatermarkIcon = CalendarDays;
-              if (active) {
-                if (kategori === 'Libur' || agendaLower.includes('libur')) {
-                  WatermarkIcon = Sun;
-                } else if (
-                  kategori === 'Rapor' ||
-                  agendaLower.includes('rapor') ||
-                  agendaLower.includes('ukk') ||
-                  agendaLower.includes('kompetensi')
-                ) {
-                  WatermarkIcon = Award;
-                } else if (
-                  kategori === 'Penilaian' ||
-                  agendaLower.includes('sas') ||
-                  agendaLower.includes('sts') ||
-                  agendaLower.includes('sat') ||
-                  agendaLower.includes('ujian') ||
-                  agendaLower.includes('sumatif') ||
-                  agendaLower.includes('asesmen')
-                ) {
-                  WatermarkIcon = ClipboardCheck;
-                } else if (
-                  agendaLower.includes('mpls') ||
-                  agendaLower.includes('pengenalan') ||
-                  agendaLower.includes('pkl') ||
-                  agendaLower.includes('pembekalan')
-                ) {
-                  WatermarkIcon = GraduationCap;
-                } else {
-                  WatermarkIcon = BookOpen;
-                }
-              }
-
-              return (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none select-none absolute -right-4 sm:right-8 top-1/2 -translate-y-1/2 flex items-center justify-center z-0"
-                >
-                  <div className="relative flex items-center justify-center">
-                    <div className="absolute w-44 h-44 sm:w-64 sm:h-64 rounded-full border border-white/[0.06]" />
-                    <div className="absolute w-32 h-32 sm:w-48 sm:h-48 rounded-full border border-dashed border-white/[0.08]" />
-                    <WatermarkIcon
-                      strokeWidth={1.35}
-                      className="w-36 h-36 sm:w-48 sm:h-48 lg:w-56 lg:h-56 text-white/[0.09] sm:text-white/[0.12] -rotate-12"
-                    />
-                  </div>
-                </div>
-              );
-            })()}
-
-            <div className="relative z-10">
-              {/* Main Hero Ongoing Academic Activity */}
-              <div className="space-y-3.5 max-w-3xl">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold tracking-wide shadow-sm ${
-                      heroKalenderInfo.isOngoing
-                        ? 'bg-emerald-400 text-navy-950'
-                        : 'bg-amber-400 text-navy-950'
+                {/* Tombol Pengaturan Cepat Hero (Khusus Admin) */}
+                {isAdminLoggedIn && (
+                  <button
+                    type="button"
+                    onClick={() => setLogoModalOpen(true)}
+                    title="Edit Background & Gradien Hero"
+                    className={`no-print absolute top-3.5 right-3.5 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl backdrop-blur-md text-[11px] font-bold shadow-sm transition-all ${
+                      isHeroLight
+                        ? 'bg-slate-900/10 hover:bg-slate-900/20 text-slate-900'
+                        : 'bg-white/15 hover:bg-white/25 text-white'
                     }`}
                   >
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        heroKalenderInfo.isOngoing
-                          ? 'bg-navy-950 animate-ping'
-                          : 'bg-navy-950'
-                      }`}
-                    />
-                    {heroKalenderInfo.statusLabel}
-                  </span>
+                    <Palette className="w-3.5 h-3.5" />
+                    <span>Atur Hero</span>
+                  </button>
+                )}
 
-                  {heroKalenderInfo.activeItem && (
-                    <>
-                      <span className="px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-white/15 border border-white/20 text-sky-100">
-                        Kategori: {heroKalenderInfo.activeItem.kategori}
-                      </span>
-                      <span className="px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-white/10 border border-white/15 text-blue-100">
-                        Semester {heroKalenderInfo.activeItem.semester} • TA{' '}
-                        {globalTahunAjaran}
-                      </span>
-                    </>
-                  )}
-                </div>
+                {/* Watermark Sesuai Kegiatan yang Berlangsung (Bagian Kanan) */}
+                {(() => {
+                  const active = heroKalenderInfo.activeItem;
+                  const agendaLower = (active?.agenda || '').toLowerCase();
+                  const kategori = active?.kategori;
 
-                {heroKalenderInfo.activeItem ? (
-                  <>
-                    <h2 className="text-xl sm:text-3xl font-extrabold text-white tracking-tight leading-snug">
-                      {heroKalenderInfo.activeItem.agenda}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-blue-100/95 leading-relaxed">
-                      {heroKalenderInfo.activeItem.keterangan}
-                    </p>
-                    <div className="pt-1 flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
-                      <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/15 border border-white/25 font-bold text-white shadow-sm">
-                        <CalendarDays className="w-4 h-4 text-amber-300 shrink-0" />
-                        <span>{heroKalenderInfo.activeItem.tanggal}</span>
-                      </div>
-                      <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-navy-950/40 border border-white/10 text-blue-100 text-xs font-medium">
-                        <Clock className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                        <span>Hari ini: {heroKalenderInfo.todayFormatted}</span>
+                  let WatermarkIcon = CalendarDays;
+                  if (active) {
+                    if (kategori === 'Libur' || agendaLower.includes('libur')) {
+                      WatermarkIcon = Sun;
+                    } else if (
+                      kategori === 'Rapor' ||
+                      agendaLower.includes('rapor') ||
+                      agendaLower.includes('ukk') ||
+                      agendaLower.includes('kompetensi')
+                    ) {
+                      WatermarkIcon = Award;
+                    } else if (
+                      kategori === 'Penilaian' ||
+                      agendaLower.includes('sas') ||
+                      agendaLower.includes('sts') ||
+                      agendaLower.includes('sat') ||
+                      agendaLower.includes('ujian') ||
+                      agendaLower.includes('sumatif') ||
+                      agendaLower.includes('asesmen')
+                    ) {
+                      WatermarkIcon = ClipboardCheck;
+                    } else if (
+                      agendaLower.includes('mpls') ||
+                      agendaLower.includes('pengenalan') ||
+                      agendaLower.includes('pkl') ||
+                      agendaLower.includes('pembekalan')
+                    ) {
+                      WatermarkIcon = GraduationCap;
+                    } else {
+                      WatermarkIcon = BookOpen;
+                    }
+                  }
+
+                  return (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none select-none absolute -right-4 sm:right-8 top-1/2 -translate-y-1/2 flex items-center justify-center z-0"
+                    >
+                      <div className="relative flex items-center justify-center">
+                        <div
+                          className={`absolute w-44 h-44 sm:w-64 sm:h-64 rounded-full border ${
+                            isHeroLight
+                              ? 'border-slate-900/[0.08]'
+                              : 'border-white/[0.06]'
+                          }`}
+                        />
+                        <div
+                          className={`absolute w-32 h-32 sm:w-48 sm:h-48 rounded-full border border-dashed ${
+                            isHeroLight
+                              ? 'border-slate-900/[0.10]'
+                              : 'border-white/[0.08]'
+                          }`}
+                        />
+                        <WatermarkIcon
+                          strokeWidth={1.35}
+                          className={`w-36 h-36 sm:w-48 sm:h-48 lg:w-56 lg:h-56 -rotate-12 ${
+                            isHeroLight
+                              ? 'text-slate-900/[0.08] sm:text-slate-900/[0.11]'
+                              : 'text-white/[0.09] sm:text-white/[0.12]'
+                          }`}
+                        />
                       </div>
                     </div>
+                  );
+                })()}
 
-                    {heroKalenderInfo.additionalOngoing.length > 0 && (
-                      <div className="pt-2 space-y-1.5">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-sky-200">
-                          Kegiatan Lain yang Berlangsung Bersamaan:
+                <div className="relative z-10">
+                  {/* Main Hero Ongoing Academic Activity */}
+                  <div className="space-y-3.5 max-w-3xl">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold tracking-wide shadow-sm ${
+                          heroKalenderInfo.isOngoing
+                            ? 'bg-emerald-400 text-navy-950'
+                            : 'bg-amber-400 text-navy-950'
+                        }`}
+                      >
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            heroKalenderInfo.isOngoing
+                              ? 'bg-navy-950 animate-ping'
+                              : 'bg-navy-950'
+                          }`}
+                        />
+                        {heroKalenderInfo.statusLabel}
+                      </span>
+
+                      {heroKalenderInfo.activeItem && (
+                        <>
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-bold border ${
+                              isHeroLight
+                                ? 'bg-slate-900/10 border-slate-900/15 text-slate-900'
+                                : 'bg-white/15 border-white/20 text-sky-100'
+                            }`}
+                          >
+                            Kategori: {heroKalenderInfo.activeItem.kategori}
+                          </span>
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold border ${
+                              isHeroLight
+                                ? 'bg-slate-900/5 border-slate-900/10 text-slate-800'
+                                : 'bg-white/10 border-white/15 text-blue-100'
+                            }`}
+                          >
+                            Semester {heroKalenderInfo.activeItem.semester} • TA{' '}
+                            {globalTahunAjaran}
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    {heroKalenderInfo.activeItem ? (
+                      <>
+                        <h2
+                          className={`text-xl sm:text-3xl font-extrabold tracking-tight leading-snug ${
+                            isHeroLight ? 'text-slate-950' : 'text-white'
+                          }`}
+                        >
+                          {heroKalenderInfo.activeItem.agenda}
+                        </h2>
+                        <p
+                          className={`text-xs sm:text-sm leading-relaxed ${
+                            isHeroLight ? 'text-slate-800' : 'text-blue-100/95'
+                          }`}
+                        >
+                          {heroKalenderInfo.activeItem.keterangan}
                         </p>
-                        <div className="flex flex-wrap gap-2">
-                          {heroKalenderInfo.additionalOngoing.map(
-                            (extra, idx) => (
-                              <div
-                                key={idx}
-                                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white"
-                              >
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
-                                <span>{extra.agenda}</span>
-                                <span className="text-blue-200 text-[11px]">
-                                  ({extra.tanggal})
-                                </span>
-                              </div>
-                            )
-                          )}
+                        <div className="pt-1 flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+                          <div
+                            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border font-bold shadow-sm ${
+                              isHeroLight
+                                ? 'bg-slate-900/10 border-slate-900/15 text-slate-900'
+                                : 'bg-white/15 border-white/25 text-white'
+                            }`}
+                          >
+                            <CalendarDays
+                              className={`w-4 h-4 shrink-0 ${
+                                isHeroLight
+                                  ? 'text-amber-600'
+                                  : 'text-amber-300'
+                              }`}
+                            />
+                            <span>{heroKalenderInfo.activeItem.tanggal}</span>
+                          </div>
+                          <div
+                            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium ${
+                              isHeroLight
+                                ? 'bg-white/55 border-slate-900/10 text-slate-800'
+                                : 'bg-navy-950/40 border-white/10 text-blue-100'
+                            }`}
+                          >
+                            <Clock
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                isHeroLight ? 'text-sky-700' : 'text-sky-300'
+                              }`}
+                            />
+                            <span>
+                              Hari ini: {heroKalenderInfo.todayFormatted}
+                            </span>
+                          </div>
                         </div>
-                      </div>
+
+                        {heroKalenderInfo.additionalOngoing.length > 0 && (
+                          <div className="pt-2 space-y-1.5">
+                            <p
+                              className={`text-[11px] font-bold uppercase tracking-wider ${
+                                isHeroLight ? 'text-slate-800' : 'text-sky-200'
+                              }`}
+                            >
+                              Kegiatan Lain yang Berlangsung Bersamaan:
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              {heroKalenderInfo.additionalOngoing.map(
+                                (extra, idx) => (
+                                  <div
+                                    key={idx}
+                                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold ${
+                                      isHeroLight
+                                        ? 'bg-slate-900/10 border-slate-900/15 text-slate-900'
+                                        : 'bg-white/10 border-white/15 text-white'
+                                    }`}
+                                  >
+                                    <span
+                                      className={`w-1.5 h-1.5 rounded-full ${
+                                        isHeroLight
+                                          ? 'bg-emerald-600'
+                                          : 'bg-emerald-300'
+                                      }`}
+                                    />
+                                    <span>{extra.agenda}</span>
+                                    <span
+                                      className={`text-[11px] ${
+                                        isHeroLight
+                                          ? 'text-slate-700'
+                                          : 'text-blue-200'
+                                      }`}
+                                    >
+                                      ({extra.tanggal})
+                                    </span>
+                                  </div>
+                                )
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <h2
+                          className={`text-xl sm:text-3xl font-extrabold tracking-tight ${
+                            isHeroLight ? 'text-slate-950' : 'text-white'
+                          }`}
+                        >
+                          Kalender Akademik SMKN 6 Garut
+                        </h2>
+                        <p
+                          className={`text-xs sm:text-sm ${
+                            isHeroLight ? 'text-slate-800' : 'text-blue-100'
+                          }`}
+                        >
+                          Belum ada agenda kalender akademik yang tercatat.
+                          Tambahkan agenda melalui menu Kalender Akademik.
+                        </p>
+                      </>
                     )}
-                  </>
-                ) : (
-                  <>
-                    <h2 className="text-xl sm:text-3xl font-extrabold text-white tracking-tight">
-                      Kalender Akademik SMKN 6 Garut
-                    </h2>
-                    <p className="text-xs sm:text-sm text-blue-100">
-                      Belum ada agenda kalender akademik yang tercatat. Tambahkan
-                      agenda melalui menu Kalender Akademik.
-                    </p>
-                  </>
-                )}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Aksi Cepat Kotak Kecil (Mode Mobile) */}
           <div className="md:hidden space-y-2.5">

@@ -27,6 +27,12 @@ import {
   fetchDriveFolderFiles,
   fetchPublicDriveFolderFiles,
 } from '../utils/googleDrive';
+import {
+  hexToRgba,
+  isHeroBackgroundLight,
+  measureImageLuminance,
+  normalizeHexColor,
+} from '../utils/colorContrast';
 
 interface AdminLoginModalProps {
   isOpen: boolean;
@@ -1485,26 +1491,6 @@ export interface HeaderGradientColors {
   opacity?: number;
 }
 
-function normalizeHexColor(val: string, fallback: string): string {
-  const cleaned = val.trim();
-  if (/^#[0-9A-Fa-f]{6}$/.test(cleaned)) return cleaned;
-  if (/^[0-9A-Fa-f]{6}$/.test(cleaned)) return `#${cleaned}`;
-  if (/^#[0-9A-Fa-f]{3}$/.test(cleaned)) {
-    const [, r, g, b] = cleaned;
-    return `#${r}${r}${g}${g}${b}${b}`;
-  }
-  return fallback;
-}
-
-function hexToRgba(hex: string, alpha: number, fallback = '#091221'): string {
-  const norm = normalizeHexColor(hex, fallback).slice(1);
-  const r = parseInt(norm.slice(0, 2), 16);
-  const g = parseInt(norm.slice(2, 4), 16);
-  const b = parseInt(norm.slice(4, 6), 16);
-  const safeAlpha = Math.max(0, Math.min(1, alpha));
-  return `rgba(${r}, ${g}, ${b}, ${safeAlpha})`;
-}
-
 const HEADER_GRADIENT_PRESETS: {
   name: string;
   colors: HeaderGradientColors;
@@ -1586,6 +1572,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
   const [heroGradOpacity, setHeroGradOpacity] = useState<number>(
     currentHeroGradient.opacity ?? 78
   );
+  const [heroBgLuminance, setHeroBgLuminance] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isProcessingHeroBg, setIsProcessingHeroBg] = useState(false);
@@ -1684,6 +1671,18 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
     root.style.setProperty('--preview-grad-via', gradVia);
     root.style.setProperty('--preview-grad-to', gradTo);
   }, [isOpen, gradFrom, gradVia, gradTo]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    const targetUrl = heroBgInput.trim() || defaultHeroBgUrl;
+    measureImageLuminance(targetUrl).then((lum) => {
+      if (!cancelled) setHeroBgLuminance(lum);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, heroBgInput, defaultHeroBgUrl]);
 
   if (!isOpen) return null;
 
@@ -2081,28 +2080,56 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
               />
             </div>
 
-            <div className="h-32 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 relative bg-slate-900">
-              {(heroBgInput.trim() || defaultHeroBgUrl) && (
-                <img
-                  src={heroBgInput.trim() || defaultHeroBgUrl}
-                  alt="Pratinjau Background Hero"
-                  className="w-full h-full object-cover"
-                />
-              )}
-              <div
-                className="absolute inset-0 flex flex-col justify-end p-3 text-white transition-all"
-                style={{
-                  backgroundImage: `linear-gradient(to bottom right, ${hexToRgba(heroGradFrom, heroGradOpacity / 100, defaultHeroGradient.from)}, ${hexToRgba(heroGradVia, Math.max(0.1, heroGradOpacity / 100 - 0.06), defaultHeroGradient.via)}, ${hexToRgba(heroGradTo, heroGradOpacity / 100, defaultHeroGradient.to)})`,
-                }}
-              >
-                <span className="inline-block w-fit text-[10px] font-bold text-white px-2 py-0.5 rounded bg-white/20 backdrop-blur-sm mb-1">
-                  Pratinjau Double Background Hero
-                </span>
-                <p className="text-xs font-extrabold text-white drop-shadow-sm">
-                  Kalender &amp; Kegiatan Akademik Berlangsung
-                </p>
-              </div>
-            </div>
+            {(() => {
+              const previewIsLight = isHeroBackgroundLight(
+                {
+                  from: heroGradFrom,
+                  via: heroGradVia,
+                  to: heroGradTo,
+                  opacity: heroGradOpacity,
+                },
+                heroBgLuminance
+              );
+              return (
+                <div className="h-32 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 relative bg-slate-900">
+                  {(heroBgInput.trim() || defaultHeroBgUrl) && (
+                    <img
+                      src={heroBgInput.trim() || defaultHeroBgUrl}
+                      alt="Pratinjau Background Hero"
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+                  <div
+                    className={`absolute inset-0 flex flex-col justify-end p-3 transition-all ${
+                      previewIsLight ? 'text-slate-900' : 'text-white'
+                    }`}
+                    style={{
+                      backgroundImage: `linear-gradient(to bottom right, ${hexToRgba(heroGradFrom, heroGradOpacity / 100, defaultHeroGradient.from)}, ${hexToRgba(heroGradVia, Math.max(0.1, heroGradOpacity / 100 - 0.06), defaultHeroGradient.via)}, ${hexToRgba(heroGradTo, heroGradOpacity / 100, defaultHeroGradient.to)})`,
+                    }}
+                  >
+                    <span
+                      className={`inline-block w-fit text-[10px] font-bold px-2 py-0.5 rounded backdrop-blur-sm mb-1 ${
+                        previewIsLight
+                          ? 'bg-slate-900/10 text-slate-900'
+                          : 'bg-white/20 text-white'
+                      }`}
+                    >
+                      Pratinjau Double Background Hero • Teks{' '}
+                      {previewIsLight ? 'Gelap' : 'Terang'}
+                    </span>
+                    <p
+                      className={`text-xs font-extrabold ${
+                        previewIsLight
+                          ? 'text-slate-950'
+                          : 'text-white drop-shadow-sm'
+                      }`}
+                    >
+                      Kalender &amp; Kegiatan Akademik Berlangsung
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Bagian 4: Warna Gradien Overlay Hero Beranda */}
@@ -2139,11 +2166,17 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                     colors: defaultHeroGradient,
                     badgeStyle: `linear-gradient(to right, ${defaultHeroGradient.from}, ${defaultHeroGradient.via}, ${defaultHeroGradient.to})`,
                   },
-                  ...HEADER_GRADIENT_PRESETS.slice(0, 5).map((p) => ({
+                  ...HEADER_GRADIENT_PRESETS.slice(0, 4).map((p) => ({
                     name: p.name,
                     colors: p.colors,
                     badgeStyle: `linear-gradient(to right, ${p.colors.from}, ${p.colors.via}, ${p.colors.to})`,
                   })),
+                  {
+                    name: 'Terang Minimalis',
+                    colors: { from: '#F8FAFC', via: '#E2E8F0', to: '#CBD5E1' },
+                    badgeStyle:
+                      'linear-gradient(to right, #F8FAFC, #E2E8F0, #CBD5E1)',
+                  },
                 ].map((preset) => {
                   const isSelected =
                     heroGradFrom.toLowerCase() ===
@@ -2168,7 +2201,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                       }`}
                     >
                       <span
-                        className="w-6 h-6 rounded-lg shrink-0 shadow-inner border border-white/30"
+                        className="w-6 h-6 rounded-lg shrink-0 shadow-inner border border-slate-300/60 dark:border-white/30"
                         style={{ backgroundImage: preset.badgeStyle }}
                       />
                       <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 leading-tight truncate">
