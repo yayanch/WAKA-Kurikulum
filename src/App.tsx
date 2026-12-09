@@ -1867,7 +1867,7 @@ export default function App() {
             currentActiveTab === 'beranda' ? '' : 'hidden'
           }`}
         >
-          <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-8 text-white shadow-xl border border-white/15 bg-slate-900">
+          <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-8 text-white shadow-xl border-0">
             {/* Layer 1: Latar Belakang Gambar Hero */}
             <div
               aria-hidden="true"
@@ -1902,16 +1902,12 @@ export default function App() {
                 type="button"
                 onClick={() => setLogoModalOpen(true)}
                 title="Edit Background & Gradien Hero"
-                className="no-print absolute top-3.5 right-3.5 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 text-white text-[11px] font-bold shadow-sm transition-all"
+                className="no-print absolute top-3.5 right-3.5 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-[11px] font-bold shadow-sm transition-all"
               >
                 <Palette className="w-3.5 h-3.5" />
                 <span>Atur Hero</span>
               </button>
             )}
-
-            {/* Decorative Subtle Grid & Glow */}
-            <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-400/20 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-indigo-500/20 blur-3xl" />
 
             {/* Watermark Sesuai Kegiatan yang Berlangsung (Bagian Kanan) */}
             {(() => {
