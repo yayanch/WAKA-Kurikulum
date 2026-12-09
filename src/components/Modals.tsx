@@ -28,10 +28,12 @@ import {
   fetchPublicDriveFolderFiles,
 } from '../utils/googleDrive';
 import {
+  HeroTextColorMode,
   hexToRgba,
   isHeroBackgroundLight,
-  measureImageLuminance,
+  measureImageColor,
   normalizeHexColor,
+  RgbColor,
 } from '../utils/colorContrast';
 
 interface AdminLoginModalProps {
@@ -1489,6 +1491,7 @@ export interface HeaderGradientColors {
   via: string;
   to: string;
   opacity?: number;
+  textMode?: HeroTextColorMode;
 }
 
 const HEADER_GRADIENT_PRESETS: {
@@ -1572,7 +1575,10 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
   const [heroGradOpacity, setHeroGradOpacity] = useState<number>(
     currentHeroGradient.opacity ?? 78
   );
-  const [heroBgLuminance, setHeroBgLuminance] = useState<number | null>(null);
+  const [heroTextMode, setHeroTextMode] = useState<HeroTextColorMode>(
+    currentHeroGradient.textMode ?? 'auto'
+  );
+  const [heroBgAvgColor, setHeroBgAvgColor] = useState<RgbColor | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isProcessingHeroBg, setIsProcessingHeroBg] = useState(false);
@@ -1658,6 +1664,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
       setHeroGradVia(currentHeroGradient.via);
       setHeroGradTo(currentHeroGradient.to);
       setHeroGradOpacity(currentHeroGradient.opacity ?? 78);
+      setHeroTextMode(currentHeroGradient.textMode ?? 'auto');
       setErrorMsg(null);
       setIsProcessing(false);
       setIsProcessingHeroBg(false);
@@ -1676,8 +1683,8 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
     if (!isOpen) return;
     let cancelled = false;
     const targetUrl = heroBgInput.trim() || defaultHeroBgUrl;
-    measureImageLuminance(targetUrl).then((lum) => {
-      if (!cancelled) setHeroBgLuminance(lum);
+    measureImageColor(targetUrl).then((rgb) => {
+      if (!cancelled) setHeroBgAvgColor(rgb);
     });
     return () => {
       cancelled = true;
@@ -1776,6 +1783,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
         via: normalizeHexColor(heroGradVia, defaultHeroGradient.via),
         to: normalizeHexColor(heroGradTo, defaultHeroGradient.to),
         opacity: heroGradOpacity,
+        textMode: heroTextMode,
       }
     );
   };
@@ -2087,9 +2095,12 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                   via: heroGradVia,
                   to: heroGradTo,
                   opacity: heroGradOpacity,
+                  textMode: heroTextMode,
                 },
-                heroBgLuminance
+                heroBgAvgColor
               );
+              const previewAlphaEdge = Math.max(0, Math.min(0.95, heroGradOpacity / 100));
+              const previewAlphaMid = Math.max(0, previewAlphaEdge - 0.06);
               return (
                 <div className="h-32 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 relative bg-slate-900">
                   {(heroBgInput.trim() || defaultHeroBgUrl) && (
@@ -2104,7 +2115,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                       previewIsLight ? 'text-slate-900' : 'text-white'
                     }`}
                     style={{
-                      backgroundImage: `linear-gradient(to bottom right, ${hexToRgba(heroGradFrom, heroGradOpacity / 100, defaultHeroGradient.from)}, ${hexToRgba(heroGradVia, Math.max(0.1, heroGradOpacity / 100 - 0.06), defaultHeroGradient.via)}, ${hexToRgba(heroGradTo, heroGradOpacity / 100, defaultHeroGradient.to)})`,
+                      backgroundImage: `linear-gradient(to bottom right, ${hexToRgba(heroGradFrom, previewAlphaEdge, defaultHeroGradient.from)}, ${hexToRgba(heroGradVia, previewAlphaMid, defaultHeroGradient.via)}, ${hexToRgba(heroGradTo, previewAlphaEdge, defaultHeroGradient.to)})`,
                     }}
                   >
                     <span
@@ -2146,6 +2157,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                   setHeroGradVia(defaultHeroGradient.via);
                   setHeroGradTo(defaultHeroGradient.to);
                   setHeroGradOpacity(defaultHeroGradient.opacity ?? 78);
+                  setHeroTextMode('auto');
                 }}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors"
               >
@@ -2288,7 +2300,7 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
               </div>
               <input
                 type="range"
-                min={20}
+                min={0}
                 max={95}
                 step={1}
                 value={heroGradOpacity}
@@ -2296,10 +2308,59 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                 className="w-full accent-sky-600 cursor-pointer"
               />
               <div className="flex justify-between text-[10px] text-slate-400">
-                <span>20% (Foto Sangat Jelas)</span>
+                <span>0% (Foto Murni)</span>
                 <span>95% (Gradien Pekat)</span>
               </div>
             </div>
+
+            {/* Mode Warna Teks Hero */}
+            {(() => {
+              const autoDetectedLight = isHeroBackgroundLight(
+                {
+                  from: heroGradFrom,
+                  via: heroGradVia,
+                  to: heroGradTo,
+                  opacity: heroGradOpacity,
+                  textMode: 'auto',
+                },
+                heroBgAvgColor
+              );
+              return (
+                <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                    <span>Warna Teks Hero</span>
+                    <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                      Deteksi Otomatis:{' '}
+                      <strong className="text-sky-600 dark:text-sky-400">
+                        {autoDetectedLight ? 'Teks Gelap' : 'Teks Putih'}
+                      </strong>
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        { id: 'auto', label: 'Otomatis' },
+                        { id: 'light', label: 'Teks Putih' },
+                        { id: 'dark', label: 'Teks Gelap' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setHeroTextMode(opt.id)}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${
+                          heroTextMode === opt.id
+                            ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+                            : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-sky-400'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">

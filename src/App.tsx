@@ -107,9 +107,11 @@ import {
   DriveAuthExpiredError,
 } from './utils/googleDrive';
 import {
+  HeroTextColorMode,
   hexToRgba,
   isHeroBackgroundLight,
-  measureImageLuminance,
+  measureImageColor,
+  RgbColor,
 } from './utils/colorContrast';
 
 function loadFromStorage<T>(
@@ -151,6 +153,7 @@ const DEFAULT_HERO_GRADIENT: HeaderGradientColors = {
   via: '#1E3A8A',
   to: '#1D4ED8',
   opacity: 78,
+  textMode: 'auto',
 };
 
 const TAB_PATHS: Record<TabId, string> = {
@@ -489,6 +492,10 @@ export default function App() {
             via: parsed.via,
             to: parsed.to,
             opacity: typeof parsed.opacity === 'number' ? parsed.opacity : 78,
+            textMode:
+              parsed.textMode === 'light' || parsed.textMode === 'dark'
+                ? parsed.textMode
+                : 'auto',
           };
         }
       }
@@ -535,7 +542,7 @@ export default function App() {
   >('table');
 
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
-  const [heroBgLuminance, setHeroBgLuminance] = useState<number | null>(null);
+  const [heroBgAvgColor, setHeroBgAvgColor] = useState<RgbColor | null>(null);
 
   // Google Drive Live File Fetch State (access token stored in memory only)
   const [driveAccessToken, setDriveAccessToken] = useState<string | null>(() =>
@@ -648,6 +655,7 @@ export default function App() {
             heroGradVia?: string;
             heroGradTo?: string;
             heroGradOpacity?: number;
+            heroTextMode?: HeroTextColorMode;
           }>('settings'),
         ]);
 
@@ -700,6 +708,10 @@ export default function App() {
               to: s.heroGradTo,
               opacity:
                 typeof s.heroGradOpacity === 'number' ? s.heroGradOpacity : 78,
+              textMode:
+                s.heroTextMode === 'light' || s.heroTextMode === 'dark'
+                  ? s.heroTextMode
+                  : 'auto',
             });
           }
         }
@@ -924,9 +936,9 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    measureImageLuminance(heroBgUrl).then((lum) => {
+    measureImageColor(heroBgUrl).then((rgb) => {
       if (!cancelled) {
-        setHeroBgLuminance(lum);
+        setHeroBgAvgColor(rgb);
       }
     });
     return () => {
@@ -966,6 +978,7 @@ export default function App() {
           heroGradVia: newHeroGradient.via,
           heroGradTo: newHeroGradient.to,
           heroGradOpacity: newHeroGradient.opacity ?? 78,
+          heroTextMode: newHeroGradient.textMode ?? 'auto',
         },
       ],
       'Pengaturan Tampilan & Latar Belakang Admin'
@@ -1870,14 +1883,14 @@ export default function App() {
           {(() => {
             const isHeroLight = isHeroBackgroundLight(
               heroGradient,
-              heroBgLuminance
+              heroBgAvgColor
             );
             const opacityVal =
               typeof heroGradient.opacity === 'number'
                 ? heroGradient.opacity
                 : 78;
-            const alphaEdge = Math.max(0.15, Math.min(0.95, opacityVal / 100));
-            const alphaMid = Math.max(0.1, alphaEdge - 0.06);
+            const alphaEdge = Math.max(0, Math.min(0.95, opacityVal / 100));
+            const alphaMid = Math.max(0, alphaEdge - 0.06);
 
             return (
               <div

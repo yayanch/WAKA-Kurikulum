@@ -1,11 +1,21 @@
+export type HeroTextColorMode = 'auto' | 'light' | 'dark';
+
 export interface GradientColorStops {
   from: string;
   via: string;
   to: string;
   opacity?: number;
+  textMode?: HeroTextColorMode;
 }
 
-export const HERO_LIGHT_LUMINANCE_THRESHOLD = 0.54;
+export interface RgbColor {
+  r: number;
+  g: number;
+  b: number;
+}
+
+// Standard WCAG relative luminance crossover where dark text (#0F172A) has higher contrast than white (#FFFFFF)
+export const HERO_LIGHT_WCAG_THRESHOLD = 0.18;
 
 export function normalizeHexColor(val: string, fallback: string): string {
   const cleaned = (val || '').trim();
@@ -18,10 +28,7 @@ export function normalizeHexColor(val: string, fallback: string): string {
   return fallback;
 }
 
-export function hexToRgb(
-  hex: string,
-  fallback = '#091221'
-): { r: number; g: number; b: number } {
+export function hexToRgb(hex: string, fallback = '#091221'): RgbColor {
   const norm = normalizeHexColor(hex, fallback).slice(1);
   return {
     r: parseInt(norm.slice(0, 2), 16),
@@ -40,91 +47,153 @@ export function hexToRgba(
   return `rgba(${r}, ${g}, ${b}, ${safeAlpha})`;
 }
 
-export function getRgbLuminance(r: number, g: number, b: number): number {
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+function srgbChannelToLinear(channel255: number): number {
+  const c = Math.max(0, Math.min(255, channel255)) / 255;
+  return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 }
 
-export function getGradientLuminance(colors: GradientColorStops): number {
-  const c1 = hexToRgb(colors.from, '#091221');
-  const c2 = hexToRgb(colors.via, '#1E3A8A');
-  const c3 = hexToRgb(colors.to, '#1D4ED8');
-  return (
-    (getRgbLuminance(c1.r, c1.g, c1.b) +
-      getRgbLuminance(c2.r, c2.g, c2.b) +
-      getRgbLuminance(c3.r, c3.g, c3.b)) /
-    3
-  );
+export function getWcagRelativeLuminance(rgb: RgbColor): number {
+  const r = srgbChannelToLinear(rgb.r);
+  const g = srgbChannelToLinear(rgb.g);
+  const b = srgbChannelToLinear(rgb.b);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-export function computeCompositeLuminance(
+export function getWeightedGradientRgb(colors: GradientColorStops): RgbColor {
+  const cFrom = hexToRgb(colors.from, '#091221');
+  const cVia = hexToRgb(colors.via, '#1E3A8A');
+  const cTo = hexToRgb(colors.to, '#1D4ED8');
+  // Hero text sits primarily on the left/top-left region ('from' -> 'via')
+  return {
+    r: cFrom.r * 0.45 + cVia.r * 0.4 + cTo.r * 0.15,
+    g: cFrom.g * 0.45 + cVia.g * 0.4 + cTo.g * 0.15,
+    b: cFrom.b * 0.45 + cVia.b * 0.4 + cTo.b * 0.15,
+  };
+}
+
+export function computeCompositeWcagLuminance(
   gradient: GradientColorStops,
-  imageLuminance: number | null
+  imageAvgColor: RgbColor | null
 ): number {
   const opacityVal =
     typeof gradient.opacity === 'number' ? gradient.opacity : 78;
   const alpha = Math.max(0, Math.min(1, opacityVal / 100));
-  const gradLum = getGradientLuminance(gradient);
-  const bgLum = imageLuminance ?? 0.35;
-  return alpha * gradLum + (1 - alpha) * bgLum;
+  const gradRgb = getWeightedGradientRgb(gradient);
+  // If image pixels couldn't be sampled, fall back to neutral mid-slate
+  const bgRgb: RgbColor = imageAvgColor ?? { r: 71, g: 85, b: 105 };
+
+  const compositeRgb: RgbColor = {
+    r: alpha * gradRgb.r + (1 - alpha) * bgRgb.r,
+    g: alpha * gradRgb.g + (1 - alpha) * bgRgb.g,
+    b: alpha * gradRgb.b + (1 - alpha) * bgRgb.b,
+  };
+  return getWcagRelativeLuminance(compositeRgb);
 }
 
 export function isHeroBackgroundLight(
   gradient: GradientColorStops,
-  imageLuminance: number | null
+  imageAvgColor: RgbColor | null
 ): boolean {
+  if (gradient.textMode === 'dark') return true;
+  if (gradient.textMode === 'light') return false;
   return (
-    computeCompositeLuminance(gradient, imageLuminance) >=
-    HERO_LIGHT_LUMINANCE_THRESHOLD
+    computeCompositeWcagLuminance(gradient, imageAvgColor) >=
+    HERO_LIGHT_WCAG_THRESHOLD
   );
 }
 
-export function measureImageLuminance(
-  imageUrl: string
-): Promise<number | null> {
-  return new Promise((resolve) => {
-    const trimmed = (imageUrl || '').trim();
-    if (!trimmed || typeof window === 'undefined') {
-      resolve(null);
-      return;
+function sampleImageElementRgb(img: HTMLImageElement): RgbColor | null {
+  try {
+    const size = 32;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.drawImage(img, 0, 0, size, size);
+    const { data } = ctx.getImageData(0, 0, size, size);
+    let totalR = 0;
+    let totalG = 0;
+    let totalB = 0;
+    let totalWeight = 0;
+
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const idx = (y * size + x) * 4;
+        const alpha = data[idx + 3] / 255;
+        if (alpha <= 0.02) continue;
+        // Weight the left 70% (where hero text sits) twice as much as the far right
+        const weight = x < size * 0.7 ? 2 : 1;
+        // Composite any transparency over neutral light slate
+        const r = data[idx] * alpha + 226 * (1 - alpha);
+        const g = data[idx + 1] * alpha + 232 * (1 - alpha);
+        const b = data[idx + 2] * alpha + 240 * (1 - alpha);
+        totalR += r * weight;
+        totalG += g * weight;
+        totalB += b * weight;
+        totalWeight += weight;
+      }
     }
 
+    if (totalWeight <= 0) return null;
+    return {
+      r: totalR / totalWeight,
+      g: totalG / totalWeight,
+      b: totalB / totalWeight,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function loadAndSampleImage(
+  src: string,
+  useCors: boolean
+): Promise<RgbColor | null> {
+  return new Promise((resolve) => {
     const img = new window.Image();
-    if (/^https?:\/\//i.test(trimmed)) {
+    if (useCors) {
       img.crossOrigin = 'anonymous';
     }
-
-    img.onload = () => {
-      try {
-        const size = 24;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(null);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, size, size);
-        const { data } = ctx.getImageData(0, 0, size, size);
-        let totalLum = 0;
-        let totalWeight = 0;
-        for (let i = 0; i < data.length; i += 4) {
-          const alpha = data[i + 3] / 255;
-          if (alpha <= 0) continue;
-          // Composite transparent pixels over neutral light-gray/slate base
-          const r = data[i] * alpha + 226 * (1 - alpha);
-          const g = data[i + 1] * alpha + 232 * (1 - alpha);
-          const b = data[i + 2] * alpha + 240 * (1 - alpha);
-          totalLum += getRgbLuminance(r, g, b);
-          totalWeight += 1;
-        }
-        resolve(totalWeight > 0 ? totalLum / totalWeight : null);
-      } catch {
-        resolve(null);
-      }
-    };
-
+    img.onload = () => resolve(sampleImageElementRgb(img));
     img.onerror = () => resolve(null);
-    img.src = trimmed;
+    img.src = src;
   });
+}
+
+export async function measureImageColor(
+  imageUrl: string
+): Promise<RgbColor | null> {
+  const trimmed = (imageUrl || '').trim();
+  if (!trimmed || typeof window === 'undefined') {
+    return null;
+  }
+
+  // Data URLs or same-origin relative URLs can be sampled directly without CORS issues
+  const isExternalHttp = /^https?:\/\//i.test(trimmed);
+  if (!isExternalHttp) {
+    return loadAndSampleImage(trimmed, false);
+  }
+
+  // For external URLs, fetch with CORS first to avoid Chrome's non-CORS image cache conflict
+  try {
+    const res = await fetch(trimmed, { mode: 'cors' });
+    if (res.ok) {
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      try {
+        const sampled = await loadAndSampleImage(objectUrl, false);
+        if (sampled) return sampled;
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+  } catch {
+    // Fall through to Image fallback
+  }
+
+  // Fallback with cache-busting query if possible
+  const separator = trimmed.includes('?') ? '&' : '?';
+  return loadAndSampleImage(`${trimmed}${separator}cors_probe=1`, true);
 }
