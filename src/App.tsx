@@ -140,6 +140,12 @@ const DEFAULT_HEADER_GRADIENT: HeaderGradientColors = {
 const DEFAULT_HERO_BG_URL =
   'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?q=80&w=1600&auto=format&fit=crop';
 const HERO_BG_STORAGE_KEY = 'smkn6_kurikulum_hero_bg_v1';
+const HERO_GRADIENT_STORAGE_KEY = 'smkn6_kurikulum_hero_grad_v1';
+const DEFAULT_HERO_GRADIENT: HeaderGradientColors = {
+  from: '#091221',
+  via: '#1E3A8A',
+  to: '#1D4ED8',
+};
 
 const TAB_PATHS: Record<TabId, string> = {
   beranda: '/',
@@ -452,6 +458,23 @@ export default function App() {
     } catch {
       return DEFAULT_HERO_BG_URL;
     }
+  });
+
+  const [heroGradient, setHeroGradient] = useState<HeaderGradientColors>(() => {
+    try {
+      const raw = localStorage.getItem(HERO_GRADIENT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<HeaderGradientColors>;
+        if (parsed.from && parsed.via && parsed.to) {
+          return {
+            from: parsed.from,
+            via: parsed.via,
+            to: parsed.to,
+          };
+        }
+      }
+    } catch {}
+    return DEFAULT_HERO_GRADIENT;
   });
 
   const [kalenderModalOpen, setKalenderModalOpen] = useState(false);
@@ -838,13 +861,19 @@ export default function App() {
   const updateAppearanceSettings = (
     newLogoUrl: string,
     newGradient: HeaderGradientColors,
-    newHeroBgUrl: string
+    newHeroBgUrl: string,
+    newHeroGradient: HeaderGradientColors
   ) => {
     setLogoUrl(newLogoUrl);
     setHeaderGradient(newGradient);
     setHeroBgUrl(newHeroBgUrl);
+    setHeroGradient(newHeroGradient);
     try {
       localStorage.setItem(HERO_BG_STORAGE_KEY, newHeroBgUrl);
+      localStorage.setItem(
+        HERO_GRADIENT_STORAGE_KEY,
+        JSON.stringify(newHeroGradient)
+      );
     } catch {}
     saveCurriculumModule(
       'settings',
@@ -855,6 +884,9 @@ export default function App() {
           headerVia: newGradient.via,
           headerTo: newGradient.to,
           heroBgUrl: newHeroBgUrl,
+          heroGradFrom: newHeroGradient.from,
+          heroGradVia: newHeroGradient.via,
+          heroGradTo: newHeroGradient.to,
         },
       ],
       'Pengaturan Tampilan & Latar Belakang Admin'
@@ -1735,7 +1767,7 @@ export default function App() {
           <div 
             className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-8 text-white shadow-xl border border-white/15 bg-cover bg-center"
             style={{
-              backgroundImage: `url('${heroBgUrl}')`,
+              backgroundImage: `linear-gradient(to bottom right, ${heroGradient.from}E6, ${heroGradient.via}E0, ${heroGradient.to}E6), url('${heroBgUrl}')`,
             }}
           >
             {/* Double Background Gradient Overlay Layer */}
@@ -5388,9 +5420,11 @@ export default function App() {
         defaultGradient={DEFAULT_HEADER_GRADIENT}
         currentHeroBgUrl={heroBgUrl}
         defaultHeroBgUrl={DEFAULT_HERO_BG_URL}
+        currentHeroGradient={heroGradient}
+        defaultHeroGradient={DEFAULT_HERO_GRADIENT}
         onClose={() => setLogoModalOpen(false)}
-        onSave={(newLogoUrl, newGradient, newHeroBg) => {
-          updateAppearanceSettings(newLogoUrl, newGradient, newHeroBg);
+        onSave={(newLogoUrl, newGradient, newHeroBg, newHeroGrad) => {
+          updateAppearanceSettings(newLogoUrl, newGradient, newHeroBg, newHeroGrad);
           setLogoModalOpen(false);
           showToast('Tampilan logo, gradien, dan latar belakang hero berhasil diperbarui.');
         }}

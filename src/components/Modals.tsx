@@ -1529,11 +1529,14 @@ interface LogoSettingsModalProps {
   defaultGradient: HeaderGradientColors;
   currentHeroBgUrl: string;
   defaultHeroBgUrl: string;
+  currentHeroGradient: HeaderGradientColors;
+  defaultHeroGradient: HeaderGradientColors;
   onClose: () => void;
   onSave: (
     newLogoUrl: string,
     newGradient: HeaderGradientColors,
-    newHeroBgUrl: string
+    newHeroBgUrl: string,
+    newHeroGradient: HeaderGradientColors
   ) => void;
 }
 
@@ -1545,6 +1548,8 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
   defaultGradient,
   currentHeroBgUrl,
   defaultHeroBgUrl,
+  currentHeroGradient,
+  defaultHeroGradient,
   onClose,
   onSave,
 }) => {
@@ -1554,6 +1559,9 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
   const [gradVia, setGradVia] = useState(currentGradient.via);
   const [gradTo, setGradTo] = useState(currentGradient.to);
   const [heroBgInput, setHeroBgInput] = useState(currentHeroBgUrl);
+  const [heroGradFrom, setHeroGradFrom] = useState(currentHeroGradient.from);
+  const [heroGradVia, setHeroGradVia] = useState(currentHeroGradient.via);
+  const [heroGradTo, setHeroGradTo] = useState(currentHeroGradient.to);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isProcessingHeroBg, setIsProcessingHeroBg] = useState(false);
@@ -1635,10 +1643,13 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
       setGradVia(currentGradient.via);
       setGradTo(currentGradient.to);
       setHeroBgInput(currentHeroBgUrl);
+      setHeroGradFrom(currentHeroGradient.from);
+      setHeroGradVia(currentHeroGradient.via);
+      setHeroGradTo(currentHeroGradient.to);
       setErrorMsg(null);
       setIsProcessing(false);
     }
-  }, [isOpen, currentLogoUrl, currentGradient, currentHeroBgUrl]);
+  }, [isOpen, currentLogoUrl, currentGradient, currentHeroBgUrl, currentHeroGradient]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1734,7 +1745,12 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
         via: gradVia || defaultGradient.via,
         to: gradTo || defaultGradient.to,
       },
-      heroBgInput.trim() || defaultHeroBgUrl
+      heroBgInput.trim() || defaultHeroBgUrl,
+      {
+        from: heroGradFrom || defaultHeroGradient.from,
+        via: heroGradVia || defaultHeroGradient.via,
+        to: heroGradTo || defaultHeroGradient.to,
+      }
     );
   };
 
@@ -2050,6 +2066,93 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Bagian 4: Warna Gradien Overlay Hero Beranda */}
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-navy-900 dark:text-white flex items-center gap-1.5">
+                <Palette className="w-4 h-4 text-sky-600" />
+                Warna Gradien Overlay Hero Beranda
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setHeroGradFrom(defaultHeroGradient.from);
+                  setHeroGradVia(defaultHeroGradient.via);
+                  setHeroGradTo(defaultHeroGradient.to);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset Gradien Hero
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  Warna Kiri
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="color"
+                    value={heroGradFrom}
+                    onChange={(e) => setHeroGradFrom(e.target.value)}
+                    className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent p-0 shrink-0"
+                  />
+                  <input
+                    type="text"
+                    value={heroGradFrom}
+                    onChange={(e) => setHeroGradFrom(e.target.value)}
+                    maxLength={7}
+                    className="w-full text-[11px] font-mono font-bold text-slate-700 dark:text-slate-200 bg-transparent outline-none uppercase"
+                  />
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  Warna Tengah
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="color"
+                    value={heroGradVia}
+                    onChange={(e) => setHeroGradVia(e.target.value)}
+                    className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent p-0 shrink-0"
+                  />
+                  <input
+                    type="text"
+                    value={heroGradVia}
+                    onChange={(e) => setHeroGradVia(e.target.value)}
+                    maxLength={7}
+                    className="w-full text-[11px] font-mono font-bold text-slate-700 dark:text-slate-200 bg-transparent outline-none uppercase"
+                  />
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  Warna Kanan
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="color"
+                    value={heroGradTo}
+                    onChange={(e) => setHeroGradTo(e.target.value)}
+                    className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent p-0 shrink-0"
+                  />
+                  <input
+                    type="text"
+                    value={heroGradTo}
+                    onChange={(e) => setHeroGradTo(e.target.value)}
+                    maxLength={7}
+                    className="w-full text-[11px] font-mono font-bold text-slate-700 dark:text-slate-200 bg-transparent outline-none uppercase"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
