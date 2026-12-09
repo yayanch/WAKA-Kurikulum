@@ -89,8 +89,8 @@ import {
   DriveFolderModal,
   LogoSettingsModal,
   HeaderGradientColors,
-  BeritaModal,
 } from './components/Modals';
+import { BeritaEditorPage } from './components/BeritaEditorPage';
 import {
   auth,
   onAuthStateChanged,
@@ -208,6 +208,18 @@ function resolveArticleIdFromUrl(): number | null {
   const rawArticle = params.get('artikel');
   if (rawArticle) {
     const parsed = Number(rawArticle);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return null;
+}
+
+function resolveEditArticleIdFromUrl(): number | 'new' | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const rawEdit = params.get('edit');
+  if (rawEdit === 'new') return 'new';
+  if (rawEdit) {
+    const parsed = Number(rawEdit);
     if (!Number.isNaN(parsed)) return parsed;
   }
   return null;
@@ -499,8 +511,13 @@ export default function App() {
   const [driveModalOpen, setDriveModalOpen] = useState(false);
   const [driveEditId, setDriveEditId] = useState<number | null>(null);
 
-  const [beritaModalOpen, setBeritaModalOpen] = useState(false);
-  const [beritaEditId, setBeritaEditId] = useState<number | null>(null);
+  const [isEditingBerita, setIsEditingBerita] = useState<boolean>(
+    () => resolveEditArticleIdFromUrl() !== null
+  );
+  const [beritaEditId, setBeritaEditId] = useState<number | null>(() => {
+    const editParam = resolveEditArticleIdFromUrl();
+    return typeof editParam === 'number' ? editParam : null;
+  });
   const [activeBeritaId, setActiveBeritaId] = useState<number | null>(() =>
     resolveArticleIdFromUrl()
   );
@@ -897,7 +914,14 @@ export default function App() {
     const handleLocationChange = () => {
       setCurrentActiveTab(resolveTabFromUrl());
       setActiveInlineFolderId(resolveFolderIdFromUrl());
-      setActiveBeritaId(resolveArticleIdFromUrl());
+      const editParam = resolveEditArticleIdFromUrl();
+      if (editParam !== null) {
+        setIsEditingBerita(true);
+        setBeritaEditId(editParam === 'new' ? null : editParam);
+      } else {
+        setIsEditingBerita(false);
+        setActiveBeritaId(resolveArticleIdFromUrl());
+      }
     };
     window.addEventListener('popstate', handleLocationChange);
     window.addEventListener('hashchange', handleLocationChange);
@@ -916,6 +940,7 @@ export default function App() {
     }
     if (tabId === 'berita') {
       setActiveBeritaId(null);
+      setIsEditingBerita(false);
     }
     const targetPath = TAB_PATHS[tabId] || '/';
     if (window.location.pathname + window.location.search !== targetPath) {
@@ -939,6 +964,7 @@ export default function App() {
   const openBeritaArticle = (articleId: number | null) => {
     setCurrentActiveTab('berita');
     setMobileMenuOpen(false);
+    setIsEditingBerita(false);
     setActiveBeritaId(articleId);
     const targetUrl =
       articleId !== null
@@ -946,6 +972,21 @@ export default function App() {
         : TAB_PATHS.berita;
     if (window.location.pathname + window.location.search !== targetUrl) {
       window.history.pushState({ tabId: 'berita', articleId }, '', targetUrl);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openBeritaEditor = (articleId: number | null) => {
+    setCurrentActiveTab('berita');
+    setMobileMenuOpen(false);
+    setIsEditingBerita(true);
+    setBeritaEditId(articleId);
+    const targetUrl =
+      articleId !== null
+        ? `${TAB_PATHS.berita}?edit=${articleId}`
+        : `${TAB_PATHS.berita}?edit=new`;
+    if (window.location.pathname + window.location.search !== targetUrl) {
+      window.history.pushState({ tabId: 'berita', editId: articleId }, '', targetUrl);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -2300,10 +2341,7 @@ export default function App() {
                 {isAdminLoggedIn && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setBeritaEditId(null);
-                      setBeritaModalOpen(true);
-                    }}
+                    onClick={() => openBeritaEditor(null)}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -4546,7 +4584,50 @@ export default function App() {
             currentActiveTab === 'berita' ? '' : 'hidden'
           }`}
         >
-          {activeBeritaArticle ? (
+          {isEditingBerita ? (
+            <BeritaEditorPage
+              initialData={
+                beritaEditId !== null
+                  ? beritaData.find((b) => b.id === beritaEditId) || null
+                  : null
+              }
+              onCancel={() => {
+                setIsEditingBerita(false);
+                if (activeBeritaId !== null) {
+                  openBeritaArticle(activeBeritaId);
+                } else {
+                  openBeritaArticle(null);
+                }
+              }}
+              onSave={(savedItem) => {
+                const next =
+                  beritaEditId !== null
+                    ? beritaData.map((b) =>
+                        b.id === beritaEditId ? savedItem : b
+                      )
+                    : [savedItem, ...beritaData];
+                updateBeritaData(next, 'Edit Manual Admin Kurikulum');
+                setIsEditingBerita(false);
+                openBeritaArticle(savedItem.id);
+                showToast(
+                  beritaEditId !== null
+                    ? 'Artikel / berita berhasil diperbarui.'
+                    : 'Artikel / berita baru berhasil diterbitkan.'
+                );
+              }}
+              onDelete={
+                beritaEditId !== null
+                  ? (id) => {
+                      const next = beritaData.filter((b) => b.id !== id);
+                      updateBeritaData(next, 'Edit Manual Admin Kurikulum');
+                      setIsEditingBerita(false);
+                      openBeritaArticle(null);
+                      showToast('Artikel / berita berhasil dihapus.');
+                    }
+                  : undefined
+              }
+            />
+          ) : activeBeritaArticle ? (
             <div id="berita-fullpage-view" className="space-y-6">
               {/* Bar Navigasi Halaman Artikel Penuh */}
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -4572,10 +4653,7 @@ export default function App() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => {
-                        setBeritaEditId(activeBeritaArticle.id);
-                        setBeritaModalOpen(true);
-                      }}
+                      onClick={() => openBeritaEditor(activeBeritaArticle.id)}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition-colors"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
@@ -4819,10 +4897,7 @@ export default function App() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        setBeritaEditId(null);
-                        setBeritaModalOpen(true);
-                      }}
+                      onClick={() => openBeritaEditor(null)}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -4944,10 +5019,7 @@ export default function App() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    setBeritaEditId(item.id);
-                                    setBeritaModalOpen(true);
-                                  }}
+                                  onClick={() => openBeritaEditor(item.id)}
                                   title="Edit Artikel"
                                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 text-xs font-semibold transition-colors"
                                 >
@@ -5032,10 +5104,7 @@ export default function App() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              setBeritaEditId(item.id);
-                              setBeritaModalOpen(true);
-                            }}
+                            onClick={() => openBeritaEditor(item.id)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 text-xs font-semibold"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -5117,8 +5186,7 @@ export default function App() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setBeritaEditId(item.id);
-                                  setBeritaModalOpen(true);
+                                  openBeritaEditor(item.id);
                                 }}
                                 title="Edit Berita"
                                 className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 transition-colors"
@@ -5430,28 +5498,7 @@ export default function App() {
         }}
       />
 
-      <BeritaModal
-        isOpen={beritaModalOpen}
-        initialData={
-          beritaEditId !== null
-            ? beritaData.find((b) => b.id === beritaEditId) || null
-            : null
-        }
-        onClose={() => setBeritaModalOpen(false)}
-        onSave={(newItem) => {
-          const next =
-            beritaEditId !== null
-              ? beritaData.map((b) => (b.id === beritaEditId ? newItem : b))
-              : [newItem, ...beritaData];
-          updateBeritaData(next, 'Edit Manual Admin Kurikulum');
-          showToast(
-            beritaEditId !== null
-              ? 'Berita berhasil diperbarui.'
-              : 'Berita baru berhasil diterbitkan.'
-          );
-          setBeritaModalOpen(false);
-        }}
-      />
+
 
       {/* Toast Notification */}
       <div
