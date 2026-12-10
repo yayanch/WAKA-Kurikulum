@@ -991,12 +991,11 @@ export default function App() {
     }
   }, [visitorLogs]);
 
-  // Track visitor visit on tab change
+  // Track visitor visit on tab change (exclude Admin)
   useEffect(() => {
+    if (isAdminLoggedIn) return;
     let isCancelled = false;
-    const userStatus: 'Admin' | 'Guru' | 'Anonim' = isAdminLoggedIn
-      ? 'Admin'
-      : isGuruLoggedIn
+    const userStatus: 'Admin' | 'Guru' | 'Anonim' = isGuruLoggedIn
       ? 'Guru'
       : 'Anonim';
 
