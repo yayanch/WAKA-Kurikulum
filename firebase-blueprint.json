@@ -2,7 +2,7 @@
   "entities": {
     "CurriculumModule": {
       "title": "CurriculumModule",
-      "description": "Stores the dataset and source metadata for a specific curriculum module (kalender, jadwal, staff, dokumen, walikelas, drive).",
+      "description": "Stores the dataset and source metadata for a specific curriculum module (kalender, jadwal, staff, dokumen, walikelas, drive, berita, links, settings).",
       "type": "object",
       "properties": {
         "moduleId": {

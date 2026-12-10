@@ -47,6 +47,10 @@ import {
   Image as ImageIcon,
   Eye,
   Table,
+  Link2,
+  Building2,
+  Globe,
+  Share2,
 } from 'lucide-react';
 import {
   TabId,
@@ -58,6 +62,7 @@ import {
   DriveFolderItem,
   DriveFileItem,
   BeritaItem,
+  LinkTerkaitItem,
   STORAGE_KEYS,
   DEFAULT_SOURCE_LABEL,
   defaultKalenderAkademikData,
@@ -67,6 +72,7 @@ import {
   defaultWaliKelasData,
   defaultDriveFolders,
   defaultBeritaData,
+  defaultLinkTerkaitData,
 } from './data/defaultData';
 import {
   exportKalenderTemplate,
@@ -89,6 +95,7 @@ import {
   DriveFolderModal,
   LogoSettingsModal,
   HeaderGradientColors,
+  LinkTerkaitModal,
 } from './components/Modals';
 import { BeritaEditorPage } from './components/BeritaEditorPage';
 import {
@@ -420,6 +427,10 @@ export default function App() {
     loadFromStorage(STORAGE_KEYS.BERITA, defaultBeritaData, true)
   );
 
+  const [linkTerkaitData, setLinkTerkaitData] = useState<LinkTerkaitItem[]>(
+    () => loadFromStorage(STORAGE_KEYS.LINKS, defaultLinkTerkaitData, true)
+  );
+
   // Filter States
   const [filterKalenderSemester, setFilterKalenderSemester] = useState('ALL');
   const [filterKalenderJenis, setFilterKalenderJenis] = useState('ALL');
@@ -432,6 +443,7 @@ export default function App() {
   const [filterWaliKelasTingkat, setFilterWaliKelasTingkat] = useState('ALL');
   const [filterBeritaKategori, setFilterBeritaKategori] = useState('ALL');
   const [searchBerita, setSearchBerita] = useState('');
+  const [filterLinkKategori, setFilterLinkKategori] = useState('ALL');
 
   const [filterDriveSearch, setFilterDriveSearch] = useState('');
   const [filterDriveTahun, setFilterDriveTahun] = useState('ALL');
@@ -542,6 +554,11 @@ export default function App() {
   >('table');
 
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+  const [linkModalOpen, setLinkModalOpen] = useState(false);
+  const [linkEditId, setLinkEditId] = useState<number | null>(null);
+  const [pendingDeleteLinkId, setPendingDeleteLinkId] = useState<number | null>(
+    null
+  );
   const [heroBgAvgColor, setHeroBgAvgColor] = useState<RgbColor | null>(null);
 
   // Google Drive Live File Fetch State (access token stored in memory only)
@@ -636,6 +653,7 @@ export default function App() {
           walikelasDoc,
           driveDoc,
           beritaDoc,
+          linksDoc,
           settingsDoc,
         ] = await Promise.all([
           fetchCurriculumModule<KalenderItem>('kalender'),
@@ -645,6 +663,7 @@ export default function App() {
           fetchCurriculumModule<WaliKelasItem>('walikelas'),
           fetchCurriculumModule<DriveFolderItem>('drive'),
           fetchCurriculumModule<BeritaItem>('berita'),
+          fetchCurriculumModule<LinkTerkaitItem>('links'),
           fetchCurriculumModule<{
             logoUrl?: string;
             headerFrom?: string;
@@ -685,6 +704,9 @@ export default function App() {
         }
         if (beritaDoc) {
           setBeritaData(beritaDoc.items);
+        }
+        if (linksDoc) {
+          setLinkTerkaitData(linksDoc.items);
         }
         if (settingsDoc && settingsDoc.items[0]) {
           const s = settingsDoc.items[0];
@@ -794,6 +816,16 @@ export default function App() {
     );
   };
 
+  const updateLinkTerkaitData = (
+    newItems: LinkTerkaitItem[],
+    sourceLabel = 'Edit Manual Admin Kurikulum'
+  ) => {
+    setLinkTerkaitData(newItems);
+    saveCurriculumModule('links', newItems, sourceLabel).catch((err) =>
+      console.warn('Gagal menyimpan link terkait:', err)
+    );
+  };
+
   // Persist datasets
   useEffect(() => {
     try {
@@ -875,6 +907,17 @@ export default function App() {
       console.warn('Gagal menyimpan berita ke localStorage:', err);
     }
   }, [beritaData]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.LINKS,
+        JSON.stringify(linkTerkaitData)
+      );
+    } catch (err) {
+      console.warn('Gagal menyimpan link terkait ke localStorage:', err);
+    }
+  }, [linkTerkaitData]);
 
   // Persist Logo & Sync Favicon in document.head
   useEffect(() => {
@@ -1520,6 +1563,35 @@ export default function App() {
       ? driveFolders.find((f) => f.id === pendingDeleteId) || null
       : null;
 
+  const pendingDeleteLink =
+    pendingDeleteLinkId !== null
+      ? linkTerkaitData.find((l) => l.id === pendingDeleteLinkId) || null
+      : null;
+
+  const filteredLinks = linkTerkaitData.filter(
+    (l) => filterLinkKategori === 'ALL' || l.kategori === filterLinkKategori
+  );
+
+  const extractLinkHost = (rawUrl: string): string => {
+    try {
+      if (rawUrl.startsWith('/')) return 'Portal Lokal';
+      const parsed = new URL(rawUrl);
+      return parsed.hostname.replace(/^www\./i, '');
+    } catch {
+      return (
+        rawUrl.replace(/^https?:\/\//i, '').split('/')[0] || 'Tautan Eksternal'
+      );
+    }
+  };
+
+  const getSafeHref = (rawUrl: string): string => {
+    const trimmed = (rawUrl || '').trim();
+    if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/')) {
+      return trimmed;
+    }
+    return '#';
+  };
+
   const filteredBerita = beritaData.filter((b) => {
     const matchKategori =
       filterBeritaKategori === 'ALL' || b.kategori === filterBeritaKategori;
@@ -1880,298 +1952,472 @@ export default function App() {
             currentActiveTab === 'beranda' ? '' : 'hidden'
           }`}
         >
-          {(() => {
-            const isHeroLight = isHeroBackgroundLight(
-              heroGradient,
-              heroBgAvgColor
-            );
-            const opacityVal =
-              typeof heroGradient.opacity === 'number'
-                ? heroGradient.opacity
-                : 78;
-            const alphaEdge = Math.max(0, Math.min(0.95, opacityVal / 100));
-            const alphaMid = Math.max(0, alphaEdge - 0.06);
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-8 flex">
+              {(() => {
+                const isHeroLight = isHeroBackgroundLight(
+                  heroGradient,
+                  heroBgAvgColor
+                );
+                const opacityVal =
+                  typeof heroGradient.opacity === 'number'
+                    ? heroGradient.opacity
+                    : 78;
+                const alphaEdge = Math.max(0, Math.min(0.95, opacityVal / 100));
+                const alphaMid = Math.max(0, alphaEdge - 0.06);
 
-            return (
-              <div
-                className={`relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-xl border-0 transition-colors duration-300 ${
-                  isHeroLight ? 'text-slate-900' : 'text-white'
-                }`}
-              >
-                {/* Layer 1: Latar Belakang Gambar Hero */}
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-cover bg-center transition-all duration-500"
-                  style={{
-                    backgroundImage: heroBgUrl
-                      ? `url("${heroBgUrl}")`
-                      : undefined,
-                  }}
-                />
-
-                {/* Layer 2: Double Background Gradien Overlay Dinamis */}
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 backdrop-blur-[1px] transition-all duration-500"
-                  style={{
-                    backgroundImage: `linear-gradient(to bottom right, ${hexToRgba(heroGradient.from, alphaEdge, DEFAULT_HERO_GRADIENT.from)}, ${hexToRgba(heroGradient.via, alphaMid, DEFAULT_HERO_GRADIENT.via)}, ${hexToRgba(heroGradient.to, alphaEdge, DEFAULT_HERO_GRADIENT.to)})`,
-                  }}
-                />
-
-                {/* Tombol Pengaturan Cepat Hero (Khusus Admin) */}
-                {isAdminLoggedIn && (
-                  <button
-                    type="button"
-                    onClick={() => setLogoModalOpen(true)}
-                    title="Edit Background & Gradien Hero"
-                    className={`no-print absolute top-3.5 right-3.5 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl backdrop-blur-md text-[11px] font-bold shadow-sm transition-all ${
-                      isHeroLight
-                        ? 'bg-slate-900/10 hover:bg-slate-900/20 text-slate-900'
-                        : 'bg-white/15 hover:bg-white/25 text-white'
+                return (
+                  <div
+                    className={`w-full relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-xl border-0 transition-colors duration-300 flex flex-col justify-center ${
+                      isHeroLight ? 'text-slate-900' : 'text-white'
                     }`}
                   >
-                    <Palette className="w-3.5 h-3.5" />
-                    <span>Atur Hero</span>
-                  </button>
-                )}
-
-                {/* Watermark Sesuai Kegiatan yang Berlangsung (Bagian Kanan) */}
-                {(() => {
-                  const active = heroKalenderInfo.activeItem;
-                  const agendaLower = (active?.agenda || '').toLowerCase();
-                  const kategori = active?.kategori;
-
-                  let WatermarkIcon = CalendarDays;
-                  if (active) {
-                    if (kategori === 'Libur' || agendaLower.includes('libur')) {
-                      WatermarkIcon = Sun;
-                    } else if (
-                      kategori === 'Rapor' ||
-                      agendaLower.includes('rapor') ||
-                      agendaLower.includes('ukk') ||
-                      agendaLower.includes('kompetensi')
-                    ) {
-                      WatermarkIcon = Award;
-                    } else if (
-                      kategori === 'Penilaian' ||
-                      agendaLower.includes('sas') ||
-                      agendaLower.includes('sts') ||
-                      agendaLower.includes('sat') ||
-                      agendaLower.includes('ujian') ||
-                      agendaLower.includes('sumatif') ||
-                      agendaLower.includes('asesmen')
-                    ) {
-                      WatermarkIcon = ClipboardCheck;
-                    } else if (
-                      agendaLower.includes('mpls') ||
-                      agendaLower.includes('pengenalan') ||
-                      agendaLower.includes('pkl') ||
-                      agendaLower.includes('pembekalan')
-                    ) {
-                      WatermarkIcon = GraduationCap;
-                    } else {
-                      WatermarkIcon = BookOpen;
-                    }
-                  }
-
-                  return (
+                    {/* Layer 1: Latar Belakang Gambar Hero */}
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none select-none absolute -right-4 sm:right-8 top-1/2 -translate-y-1/2 flex items-center justify-center z-0"
-                    >
-                      <div className="relative flex items-center justify-center">
-                        <div
-                          className={`absolute w-44 h-44 sm:w-64 sm:h-64 rounded-full border ${
-                            isHeroLight
-                              ? 'border-slate-900/[0.08]'
-                              : 'border-white/[0.06]'
-                          }`}
-                        />
-                        <div
-                          className={`absolute w-32 h-32 sm:w-48 sm:h-48 rounded-full border border-dashed ${
-                            isHeroLight
-                              ? 'border-slate-900/[0.10]'
-                              : 'border-white/[0.08]'
-                          }`}
-                        />
-                        <WatermarkIcon
-                          strokeWidth={1.35}
-                          className={`w-36 h-36 sm:w-48 sm:h-48 lg:w-56 lg:h-56 -rotate-12 ${
-                            isHeroLight
-                              ? 'text-slate-900/[0.08] sm:text-slate-900/[0.11]'
-                              : 'text-white/[0.09] sm:text-white/[0.12]'
-                          }`}
-                        />
-                      </div>
-                    </div>
-                  );
-                })()}
+                      className="absolute inset-0 bg-cover bg-center transition-all duration-500"
+                      style={{
+                        backgroundImage: heroBgUrl
+                          ? `url("${heroBgUrl}")`
+                          : undefined,
+                      }}
+                    />
 
-                <div className="relative z-10">
-                  {/* Main Hero Ongoing Academic Activity */}
-                  <div className="space-y-3.5 max-w-3xl">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold tracking-wide shadow-sm ${
-                          heroKalenderInfo.isOngoing
-                            ? 'bg-emerald-400 text-navy-950'
-                            : 'bg-amber-400 text-navy-950'
+                    {/* Layer 2: Double Background Gradien Overlay Dinamis */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 backdrop-blur-[1px] transition-all duration-500"
+                      style={{
+                        backgroundImage: `linear-gradient(to bottom right, ${hexToRgba(heroGradient.from, alphaEdge, DEFAULT_HERO_GRADIENT.from)}, ${hexToRgba(heroGradient.via, alphaMid, DEFAULT_HERO_GRADIENT.via)}, ${hexToRgba(heroGradient.to, alphaEdge, DEFAULT_HERO_GRADIENT.to)})`,
+                      }}
+                    />
+
+                    {/* Tombol Pengaturan Cepat Hero (Khusus Admin) */}
+                    {isAdminLoggedIn && (
+                      <button
+                        type="button"
+                        onClick={() => setLogoModalOpen(true)}
+                        title="Edit Background & Gradien Hero"
+                        className={`no-print absolute top-3.5 right-3.5 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl backdrop-blur-md text-[11px] font-bold shadow-sm transition-all ${
+                          isHeroLight
+                            ? 'bg-slate-900/10 hover:bg-slate-900/20 text-slate-900'
+                            : 'bg-white/15 hover:bg-white/25 text-white'
                         }`}
                       >
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            heroKalenderInfo.isOngoing
-                              ? 'bg-navy-950 animate-ping'
-                              : 'bg-navy-950'
-                          }`}
-                        />
-                        {heroKalenderInfo.statusLabel}
-                      </span>
+                        <Palette className="w-3.5 h-3.5" />
+                        <span>Atur Hero</span>
+                      </button>
+                    )}
 
-                      {heroKalenderInfo.activeItem && (
-                        <>
-                          <span
-                            className={`px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-bold border ${
-                              isHeroLight
-                                ? 'bg-slate-900/10 border-slate-900/15 text-slate-900'
-                                : 'bg-white/15 border-white/20 text-sky-100'
-                            }`}
-                          >
-                            Kategori: {heroKalenderInfo.activeItem.kategori}
-                          </span>
-                          <span
-                            className={`px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold border ${
-                              isHeroLight
-                                ? 'bg-slate-900/5 border-slate-900/10 text-slate-800'
-                                : 'bg-white/10 border-white/15 text-blue-100'
-                            }`}
-                          >
-                            Semester {heroKalenderInfo.activeItem.semester} • TA{' '}
-                            {globalTahunAjaran}
-                          </span>
-                        </>
-                      )}
-                    </div>
+                    {/* Watermark Sesuai Kegiatan yang Berlangsung (Bagian Kanan) */}
+                    {(() => {
+                      const active = heroKalenderInfo.activeItem;
+                      const agendaLower = (active?.agenda || '').toLowerCase();
+                      const kategori = active?.kategori;
 
-                    {heroKalenderInfo.activeItem ? (
-                      <>
-                        <h2
-                          className={`text-xl sm:text-3xl font-extrabold tracking-tight leading-snug ${
-                            isHeroLight ? 'text-slate-950' : 'text-white'
-                          }`}
+                      let WatermarkIcon = CalendarDays;
+                      if (active) {
+                        if (kategori === 'Libur' || agendaLower.includes('libur')) {
+                          WatermarkIcon = Sun;
+                        } else if (
+                          kategori === 'Rapor' ||
+                          agendaLower.includes('rapor') ||
+                          agendaLower.includes('ukk') ||
+                          agendaLower.includes('kompetensi')
+                        ) {
+                          WatermarkIcon = Award;
+                        } else if (
+                          kategori === 'Penilaian' ||
+                          agendaLower.includes('sas') ||
+                          agendaLower.includes('sts') ||
+                          agendaLower.includes('sat') ||
+                          agendaLower.includes('ujian') ||
+                          agendaLower.includes('sumatif') ||
+                          agendaLower.includes('asesmen')
+                        ) {
+                          WatermarkIcon = ClipboardCheck;
+                        } else if (
+                          agendaLower.includes('mpls') ||
+                          agendaLower.includes('pengenalan') ||
+                          agendaLower.includes('pkl') ||
+                          agendaLower.includes('pembekalan')
+                        ) {
+                          WatermarkIcon = GraduationCap;
+                        } else {
+                          WatermarkIcon = BookOpen;
+                        }
+                      }
+
+                      return (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none select-none absolute -right-4 sm:right-8 top-1/2 -translate-y-1/2 flex items-center justify-center z-0"
                         >
-                          {heroKalenderInfo.activeItem.agenda}
-                        </h2>
-                        <p
-                          className={`text-xs sm:text-sm leading-relaxed ${
-                            isHeroLight ? 'text-slate-800' : 'text-blue-100/95'
-                          }`}
-                        >
-                          {heroKalenderInfo.activeItem.keterangan}
-                        </p>
-                        <div className="pt-1 flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
-                          <div
-                            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border font-bold shadow-sm ${
-                              isHeroLight
-                                ? 'bg-slate-900/10 border-slate-900/15 text-slate-900'
-                                : 'bg-white/15 border-white/25 text-white'
-                            }`}
-                          >
-                            <CalendarDays
-                              className={`w-4 h-4 shrink-0 ${
+                          <div className="relative flex items-center justify-center">
+                            <div
+                              className={`absolute w-44 h-44 sm:w-64 sm:h-64 rounded-full border ${
                                 isHeroLight
-                                  ? 'text-amber-600'
-                                  : 'text-amber-300'
+                                  ? 'border-slate-900/[0.08]'
+                                  : 'border-white/[0.06]'
                               }`}
                             />
-                            <span>{heroKalenderInfo.activeItem.tanggal}</span>
-                          </div>
-                          <div
-                            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium ${
-                              isHeroLight
-                                ? 'bg-white/55 border-slate-900/10 text-slate-800'
-                                : 'bg-navy-950/40 border-white/10 text-blue-100'
-                            }`}
-                          >
-                            <Clock
-                              className={`w-3.5 h-3.5 shrink-0 ${
-                                isHeroLight ? 'text-sky-700' : 'text-sky-300'
+                            <div
+                              className={`absolute w-32 h-32 sm:w-48 sm:h-48 rounded-full border border-dashed ${
+                                isHeroLight
+                                  ? 'border-slate-900/[0.10]'
+                                  : 'border-white/[0.08]'
                               }`}
                             />
-                            <span>
-                              Hari ini: {heroKalenderInfo.todayFormatted}
-                            </span>
+                            <WatermarkIcon
+                              strokeWidth={1.35}
+                              className={`w-36 h-36 sm:w-48 sm:h-48 lg:w-56 lg:h-56 -rotate-12 ${
+                                isHeroLight
+                                  ? 'text-slate-900/[0.08] sm:text-slate-900/[0.11]'
+                                  : 'text-white/[0.09] sm:text-white/[0.12]'
+                              }`}
+                            />
                           </div>
                         </div>
+                      );
+                    })()}
 
-                        {heroKalenderInfo.additionalOngoing.length > 0 && (
-                          <div className="pt-2 space-y-1.5">
-                            <p
-                              className={`text-[11px] font-bold uppercase tracking-wider ${
-                                isHeroLight ? 'text-slate-800' : 'text-sky-200'
+                    <div className="relative z-10">
+                      {/* Main Hero Ongoing Academic Activity */}
+                      <div className="space-y-3.5 max-w-2xl">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold tracking-wide shadow-sm ${
+                              heroKalenderInfo.isOngoing
+                                ? 'bg-emerald-400 text-navy-950'
+                                : 'bg-amber-400 text-navy-950'
+                            }`}
+                          >
+                            <span
+                              className={`w-2 h-2 rounded-full ${
+                                heroKalenderInfo.isOngoing
+                                  ? 'bg-navy-950 animate-ping'
+                                  : 'bg-navy-950'
+                              }`}
+                            />
+                            {heroKalenderInfo.statusLabel}
+                          </span>
+
+                          {heroKalenderInfo.activeItem && (
+                            <>
+                              <span
+                                className={`px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-bold border ${
+                                  isHeroLight
+                                    ? 'bg-slate-900/10 border-slate-900/15 text-slate-900'
+                                    : 'bg-white/15 border-white/20 text-sky-100'
+                                }`}
+                              >
+                                Kategori: {heroKalenderInfo.activeItem.kategori}
+                              </span>
+                              <span
+                                className={`px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold border ${
+                                  isHeroLight
+                                    ? 'bg-slate-900/5 border-slate-900/10 text-slate-800'
+                                    : 'bg-white/10 border-white/15 text-blue-100'
+                                }`}
+                              >
+                                Semester {heroKalenderInfo.activeItem.semester} • TA{' '}
+                                {globalTahunAjaran}
+                              </span>
+                            </>
+                          )}
+                        </div>
+
+                        {heroKalenderInfo.activeItem ? (
+                          <>
+                            <h2
+                              className={`text-xl sm:text-3xl font-extrabold tracking-tight leading-snug ${
+                                isHeroLight ? 'text-slate-950' : 'text-white'
                               }`}
                             >
-                              Kegiatan Lain yang Berlangsung Bersamaan:
+                              {heroKalenderInfo.activeItem.agenda}
+                            </h2>
+                            <p
+                              className={`text-xs sm:text-sm leading-relaxed ${
+                                isHeroLight ? 'text-slate-800' : 'text-blue-100/95'
+                              }`}
+                            >
+                              {heroKalenderInfo.activeItem.keterangan}
                             </p>
-                            <div className="flex flex-wrap gap-2">
-                              {heroKalenderInfo.additionalOngoing.map(
-                                (extra, idx) => (
-                                  <div
-                                    key={idx}
-                                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold ${
-                                      isHeroLight
-                                        ? 'bg-slate-900/10 border-slate-900/15 text-slate-900'
-                                        : 'bg-white/10 border-white/15 text-white'
-                                    }`}
-                                  >
-                                    <span
-                                      className={`w-1.5 h-1.5 rounded-full ${
-                                        isHeroLight
-                                          ? 'bg-emerald-600'
-                                          : 'bg-emerald-300'
-                                      }`}
-                                    />
-                                    <span>{extra.agenda}</span>
-                                    <span
-                                      className={`text-[11px] ${
-                                        isHeroLight
-                                          ? 'text-slate-700'
-                                          : 'text-blue-200'
-                                      }`}
-                                    >
-                                      ({extra.tanggal})
-                                    </span>
-                                  </div>
-                                )
-                              )}
+                            <div className="pt-1 flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+                              <div
+                                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border font-bold shadow-sm ${
+                                  isHeroLight
+                                    ? 'bg-slate-900/10 border-slate-900/15 text-slate-900'
+                                    : 'bg-white/15 border-white/25 text-white'
+                                }`}
+                              >
+                                <CalendarDays
+                                  className={`w-4 h-4 shrink-0 ${
+                                    isHeroLight
+                                      ? 'text-amber-600'
+                                      : 'text-amber-300'
+                                  }`}
+                                />
+                                <span>{heroKalenderInfo.activeItem.tanggal}</span>
+                              </div>
+                              <div
+                                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium ${
+                                  isHeroLight
+                                    ? 'bg-white/55 border-slate-900/10 text-slate-800'
+                                    : 'bg-navy-950/40 border-white/10 text-blue-100'
+                                }`}
+                              >
+                                <Clock
+                                  className={`w-3.5 h-3.5 shrink-0 ${
+                                    isHeroLight ? 'text-sky-700' : 'text-sky-300'
+                                  }`}
+                                />
+                                <span>
+                                  Hari ini: {heroKalenderInfo.todayFormatted}
+                                </span>
+                              </div>
                             </div>
-                          </div>
+
+                            {heroKalenderInfo.additionalOngoing.length > 0 && (
+                              <div className="pt-2 space-y-1.5">
+                                <p
+                                  className={`text-[11px] font-bold uppercase tracking-wider ${
+                                    isHeroLight ? 'text-slate-800' : 'text-sky-200'
+                                  }`}
+                                >
+                                  Kegiatan Lain yang Berlangsung Bersamaan:
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                  {heroKalenderInfo.additionalOngoing.map(
+                                    (extra, idx) => (
+                                      <div
+                                        key={idx}
+                                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold ${
+                                          isHeroLight
+                                            ? 'bg-slate-900/10 border-slate-900/15 text-slate-900'
+                                            : 'bg-white/10 border-white/15 text-white'
+                                        }`}
+                                      >
+                                        <span
+                                          className={`w-1.5 h-1.5 rounded-full ${
+                                            isHeroLight
+                                              ? 'bg-emerald-600'
+                                              : 'bg-emerald-300'
+                                          }`}
+                                        />
+                                        <span>{extra.agenda}</span>
+                                        <span
+                                          className={`text-[11px] ${
+                                            isHeroLight
+                                              ? 'text-slate-700'
+                                              : 'text-blue-200'
+                                          }`}
+                                        >
+                                          ({extra.tanggal})
+                                        </span>
+                                      </div>
+                                    )
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <h2
+                              className={`text-xl sm:text-3xl font-extrabold tracking-tight ${
+                                isHeroLight ? 'text-slate-950' : 'text-white'
+                              }`}
+                            >
+                              Kalender Akademik SMKN 6 Garut
+                            </h2>
+                            <p
+                              className={`text-xs sm:text-sm ${
+                                isHeroLight ? 'text-slate-800' : 'text-blue-100'
+                              }`}
+                            >
+                              Belum ada agenda kalender akademik yang tercatat.
+                              Tambahkan agenda melalui menu Kalender Akademik.
+                            </p>
+                          </>
                         )}
-                      </>
-                    ) : (
-                      <>
-                        <h2
-                          className={`text-xl sm:text-3xl font-extrabold tracking-tight ${
-                            isHeroLight ? 'text-slate-950' : 'text-white'
-                          }`}
-                        >
-                          Kalender Akademik SMKN 6 Garut
-                        </h2>
-                        <p
-                          className={`text-xs sm:text-sm ${
-                            isHeroLight ? 'text-slate-800' : 'text-blue-100'
-                          }`}
-                        >
-                          Belum ada agenda kalender akademik yang tercatat.
-                          Tambahkan agenda melalui menu Kalender Akademik.
-                        </p>
-                      </>
-                    )}
+                      </div>
+                    </div>
                   </div>
+                );
+              })()}
+            </div>
+
+            {/* Panel Link Terkait di Sebelah Hero */}
+            <aside
+              id="beranda-link-terkait"
+              aria-label="Link Terkait"
+              className="lg:col-span-4 glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-3"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                      <Link2 className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight truncate">
+                        Link Terkait
+                      </h3>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        Akses cepat layanan &amp; tautan resmi
+                      </p>
+                    </div>
+                  </div>
+                  {isAdminLoggedIn && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLinkEditId(null);
+                        setLinkModalOpen(true);
+                      }}
+                      className="no-print inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold shadow-sm transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Tambah</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Filter Kategori Interaktif */}
+                <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 overflow-x-auto">
+                  {[
+                    { value: 'ALL', label: 'Semua' },
+                    { value: 'Pemerintah', label: 'Pemerintah' },
+                    { value: 'Internal Sekolah', label: 'Internal' },
+                    { value: 'Media Sosial & Kontak', label: 'Resmi' },
+                  ].map((tab) => {
+                    const isActive = filterLinkKategori === tab.value;
+                    return (
+                      <button
+                        key={tab.value}
+                        type="button"
+                        onClick={() => setFilterLinkKategori(tab.value)}
+                        className={`flex-1 min-w-fit px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors duration-150 ${
+                          isActive
+                            ? 'bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 shadow-sm'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-            );
-          })()}
+
+              {/* Daftar Tautan */}
+              <div className="flex-1 max-h-[250px] lg:max-h-[265px] overflow-y-auto pr-0.5 divide-y divide-slate-200/70 dark:divide-slate-700/60">
+                {filteredLinks.length === 0 ? (
+                  <div className="py-8 px-3 text-center space-y-2">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Belum ada tautan pada kategori ini.
+                    </p>
+                    {isAdminLoggedIn && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLinkEditId(null);
+                          setLinkModalOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Tambah Link Terkait
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  filteredLinks.map((item) => {
+                    const safeHref = getSafeHref(item.url);
+                    const hostLabel = extractLinkHost(item.url);
+                    const CategoryIcon =
+                      item.kategori === 'Pemerintah'
+                        ? Building2
+                        : item.kategori === 'Internal Sekolah'
+                        ? BookOpen
+                        : item.url.includes('wa.me') ||
+                          item.url.includes('instagram') ||
+                          item.url.includes('youtube')
+                        ? Share2
+                        : Globe;
+                    const iconColorClass =
+                      item.kategori === 'Pemerintah'
+                        ? 'bg-sky-100/90 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300'
+                        : item.kategori === 'Internal Sekolah'
+                        ? 'bg-emerald-100/90 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
+                        : 'bg-indigo-100/90 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300';
+
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center gap-1.5 py-1.5 first:pt-0.5 last:pb-0.5"
+                      >
+                        <a
+                          href={safeHref}
+                          target={safeHref.startsWith('/') ? undefined : '_blank'}
+                          rel={
+                            safeHref.startsWith('/')
+                              ? undefined
+                              : 'noopener noreferrer'
+                          }
+                          title={item.keterangan || item.url}
+                          className="flex-1 min-w-0 min-h-[42px] flex items-center justify-between gap-2.5 px-2 py-1.5 rounded-xl hover:bg-slate-100/80 dark:hover:bg-slate-800/70 transition-colors duration-150 group"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div
+                              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${iconColorClass}`}
+                            >
+                              <CategoryIcon className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors duration-150">
+                                {item.judul}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                {item.kategori} <span aria-hidden="true">·</span>{' '}
+                                {hostLabel}
+                              </p>
+                            </div>
+                          </div>
+                          <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-600 dark:group-hover:text-sky-400 group-hover:translate-x-0.5 transition-all duration-150 shrink-0" />
+                        </a>
+
+                        {isAdminLoggedIn && (
+                          <div className="no-print flex items-center gap-0.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLinkEditId(item.id);
+                                setLinkModalOpen(true);
+                              }}
+                              title="Edit Link Terkait"
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-sky-600 hover:bg-sky-50 dark:text-slate-400 dark:hover:text-sky-300 dark:hover:bg-sky-900/40 transition-colors"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPendingDeleteLinkId(item.id)}
+                              title="Hapus Link Terkait"
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:text-rose-300 dark:hover:bg-rose-900/40 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </aside>
+          </div>
 
           {/* Aksi Cepat Kotak Kecil (Mode Mobile) */}
           <div className="md:hidden space-y-2.5">
@@ -3524,7 +3770,6 @@ export default function App() {
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white text-xs uppercase tracking-wider">
-                          <th className="py-3.5 px-4">Kode</th>
                           <th className="py-3.5 px-4">
                             Judul Dokumen Kurikulum
                           </th>
@@ -3544,9 +3789,6 @@ export default function App() {
                             key={d.originalIndex}
                             className="hover:bg-emerald-50/60 dark:hover:bg-slate-800/70 transition-colors"
                           >
-                            <td className="py-3.5 px-4 font-mono text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                              {d.kode}
-                            </td>
                             <td className="py-3.5 px-4">
                               <div className="flex items-center gap-2.5">
                                 <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
@@ -3573,12 +3815,26 @@ export default function App() {
                                 {d.url ? (
                                   <a
                                     href={d.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={() =>
-                                      showToast(`Membuka dokumen ${d.kode}...`)
+                                    target={
+                                      d.url.startsWith('data:')
+                                        ? undefined
+                                        : '_blank'
                                     }
-                                    title="Unduh Dokumen"
+                                    rel={
+                                      d.url.startsWith('data:')
+                                        ? undefined
+                                        : 'noopener noreferrer'
+                                    }
+                                    download={
+                                      d.url.startsWith('/uploads/') ||
+                                      d.url.startsWith('data:')
+                                        ? `${d.judul || 'dokumen'}`
+                                        : undefined
+                                    }
+                                    onClick={() =>
+                                      showToast(`Membuka dokumen ${d.judul}...`)
+                                    }
+                                    title="Unduh / Buka Dokumen"
                                     className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors inline-flex items-center justify-center"
                                   >
                                     <Download className="w-4 h-4" />
@@ -3587,7 +3843,7 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      showToast(`Mengunduh ${d.kode}...`)
+                                      showToast(`Mengunduh ${d.judul}...`)
                                     }
                                     title="Unduh Dokumen"
                                     className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors inline-flex items-center justify-center"
@@ -3647,14 +3903,9 @@ export default function App() {
                       >
                         <div className="space-y-2">
                           <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                {d.kode}
-                              </span>
-                              <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
-                                {d.kategori}
-                              </span>
-                            </div>
+                            <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
+                              {d.kategori}
+                            </span>
                             <span className="text-[11px] font-semibold text-slate-500">
                               {d.tanggal}
                             </span>
@@ -3671,12 +3922,26 @@ export default function App() {
                             {d.url ? (
                               <a
                                 href={d.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() =>
-                                  showToast(`Membuka dokumen ${d.kode}...`)
+                                target={
+                                  d.url.startsWith('data:')
+                                    ? undefined
+                                    : '_blank'
                                 }
-                                title="Unduh Dokumen"
+                                rel={
+                                  d.url.startsWith('data:')
+                                    ? undefined
+                                    : 'noopener noreferrer'
+                                }
+                                download={
+                                  d.url.startsWith('/uploads/') ||
+                                  d.url.startsWith('data:')
+                                    ? `${d.judul || 'dokumen'}`
+                                    : undefined
+                                }
+                                onClick={() =>
+                                  showToast(`Membuka dokumen ${d.judul}...`)
+                                }
+                                title="Unduh / Buka Dokumen"
                                 className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm inline-flex items-center justify-center"
                               >
                                 <Download className="w-4 h-4" />
@@ -3685,7 +3950,7 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  showToast(`Mengunduh ${d.kode}...`)
+                                  showToast(`Mengunduh ${d.judul}...`)
                                 }
                                 title="Unduh Dokumen"
                                 className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm inline-flex items-center justify-center"
@@ -5512,6 +5777,11 @@ export default function App() {
               beritaData,
               'Database Firestore Kurikulum'
             ),
+            saveCurriculumModule(
+              'links',
+              linkTerkaitData,
+              'Database Firestore Kurikulum'
+            ),
           ]);
         }}
       />
@@ -5531,6 +5801,26 @@ export default function App() {
             showToast('Folder Google Drive berhasil dihapus.');
           }
           setPendingDeleteId(null);
+        }}
+      />
+
+      <DeleteConfirmModal
+        isOpen={pendingDeleteLinkId !== null}
+        description={
+          pendingDeleteLink
+            ? `Tautan "${pendingDeleteLink.judul}" akan dihapus dari daftar Link Terkait.`
+            : 'Tautan ini akan dihapus dari daftar Link Terkait.'
+        }
+        onClose={() => setPendingDeleteLinkId(null)}
+        onConfirm={() => {
+          if (pendingDeleteLinkId !== null) {
+            const next = linkTerkaitData.filter(
+              (l) => l.id !== pendingDeleteLinkId
+            );
+            updateLinkTerkaitData(next, 'Edit Manual Admin Kurikulum');
+            showToast('Link terkait berhasil dihapus.');
+          }
+          setPendingDeleteLinkId(null);
         }}
       />
 
@@ -5617,10 +5907,25 @@ export default function App() {
             ? dokumenKurikulumData[dokumenEditIndex] || null
             : null
         }
-        nextCode={`DOK-${String(dokumenKurikulumData.length + 1).padStart(
-          2,
-          '0'
-        )}`}
+        nextCode={(() => {
+          const existingCodes = new Set(
+            dokumenKurikulumData.map((d) => d.kode.trim().toUpperCase())
+          );
+          let maxNum = dokumenKurikulumData.length;
+          dokumenKurikulumData.forEach((d) => {
+            const match = d.kode.trim().toUpperCase().match(/^DOK-(\d+)$/);
+            if (match) {
+              maxNum = Math.max(maxNum, Number(match[1]));
+            }
+          });
+          let seq = maxNum + 1;
+          let candidate = `DOK-${String(seq).padStart(2, '0')}`;
+          while (existingCodes.has(candidate)) {
+            seq += 1;
+            candidate = `DOK-${String(seq).padStart(2, '0')}`;
+          }
+          return candidate;
+        })()}
         onClose={() => setDokumenModalOpen(false)}
         onSave={(newItem) => {
           const next =
@@ -5702,6 +6007,31 @@ export default function App() {
           updateAppearanceSettings(newLogoUrl, newGradient, newHeroBg, newHeroGrad);
           setLogoModalOpen(false);
           showToast('Tampilan logo, gradien, dan latar belakang hero berhasil diperbarui.');
+        }}
+      />
+
+      <LinkTerkaitModal
+        isOpen={linkModalOpen}
+        initialData={
+          linkEditId !== null
+            ? linkTerkaitData.find((l) => l.id === linkEditId) || null
+            : null
+        }
+        onClose={() => setLinkModalOpen(false)}
+        onSave={(savedItem) => {
+          const next =
+            linkEditId !== null
+              ? linkTerkaitData.map((item) =>
+                  item.id === linkEditId ? savedItem : item
+                )
+              : [savedItem, ...linkTerkaitData];
+          updateLinkTerkaitData(next, 'Edit Manual Admin Kurikulum');
+          showToast(
+            linkEditId !== null
+              ? 'Link terkait berhasil diperbarui.'
+              : 'Link terkait baru berhasil ditambahkan.'
+          );
+          setLinkModalOpen(false);
         }}
       />
 

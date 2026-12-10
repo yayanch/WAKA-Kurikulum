@@ -11,6 +11,7 @@ import {
   Newspaper,
   CalendarDays,
   User,
+  Link2,
 } from 'lucide-react';
 import {
   KalenderItem,
@@ -21,6 +22,8 @@ import {
   DriveFolderItem,
   DriveFileItem,
   BeritaItem,
+  LinkTerkaitItem,
+  LinkTerkaitKategori,
 } from '../data/defaultData';
 import { getDriveAccessToken, signInWithGoogleAndGetToken } from '../firebase';
 import {
@@ -751,6 +754,45 @@ export const StaffModal: React.FC<StaffModalProps> = ({
   );
 };
 
+function formatDokumenBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  const mb = bytes / (1024 * 1024);
+  return `${mb.toFixed(mb >= 10 ? 1 : 2).replace(/\.0+$/, '')} MB`;
+}
+
+function detectFormatFromFile(file: File): string {
+  const parts = file.name.split('.');
+  const ext = parts.length > 1 ? parts.pop()?.toUpperCase() : '';
+  if (ext) return ext;
+  if (file.type === 'application/pdf') return 'PDF';
+  if (file.type.includes('word')) return 'DOCX';
+  if (file.type.includes('sheet') || file.type.includes('excel')) return 'XLSX';
+  if (file.type.includes('presentation') || file.type.includes('powerpoint')) {
+    return 'PPTX';
+  }
+  if (file.type.startsWith('image/')) {
+    return file.type.replace('image/', '').toUpperCase();
+  }
+  return 'FILE';
+}
+
+function detectFormatFromUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim().toLowerCase();
+  if (!trimmed) return '';
+  if (trimmed.includes('docs.google.com/document')) return 'Google Docs';
+  if (trimmed.includes('docs.google.com/spreadsheets')) return 'Google Sheets';
+  if (trimmed.includes('docs.google.com/presentation')) return 'Google Slides';
+  if (trimmed.includes('drive.google.com')) return 'Google Drive';
+
+  const cleanPath = trimmed.split('?')[0].split('#')[0];
+  const extMatch = cleanPath.match(/\.([a-z0-9]{2,5})$/);
+  if (extMatch && extMatch[1]) {
+    return extMatch[1].toUpperCase();
+  }
+  return 'Tautan Web';
+}
+
 interface DokumenModalProps {
   isOpen: boolean;
   initialData: DokumenItem | null;
@@ -772,6 +814,10 @@ export const DokumenModal: React.FC<DokumenModalProps> = ({
   const [tanggal, setTanggal] = useState('');
   const [ukuran, setUkuran] = useState('');
   const [url, setUrl] = useState('');
+  const [uploadedFileName, setUploadedFileName] = useState('');
+  const [isUploadingFile, setIsUploadingFile] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const docFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (initialData) {
@@ -781,6 +827,15 @@ export const DokumenModal: React.FC<DokumenModalProps> = ({
       setTanggal(initialData.tanggal);
       setUkuran(initialData.ukuran);
       setUrl(initialData.url || '');
+      if (initialData.url && initialData.url.startsWith('/uploads/dokumen/')) {
+        const rawSeg = initialData.url.split('/').pop() || '';
+        const decoded = decodeURIComponent(rawSeg).replace(/^\d+-[a-z0-9]+-/i, '');
+        setUploadedFileName(decoded);
+      } else if (initialData.url && initialData.url.startsWith('data:')) {
+        setUploadedFileName(initialData.judul || 'File Terunggah');
+      } else {
+        setUploadedFileName('');
+      }
     } else {
       setKode(nextCode);
       setKategori('Kurikulum');
@@ -794,20 +849,173 @@ export const DokumenModal: React.FC<DokumenModalProps> = ({
       );
       setUkuran('');
       setUrl('');
+      setUploadedFileName('');
     }
+    setIsUploadingFile(false);
+    setUploadError(null);
   }, [initialData, nextCode, isOpen]);
+
+  // Automatically derive format & size when user pastes/changes a link (unless a local file upload is active)
+  useEffect(() => {
+    if (!isOpen || uploadedFileName) return;
+    const trimmedUrl = url.trim();
+    if (!trimmedUrl) {
+      if (!initialData) setUkuran('');
+      return;
+    }
+
+    const detectedFmt = detectFormatFromUrl(trimmedUrl);
+    setUkuran((prev) => {
+      if (initialData && trimmedUrl === (initialData.url || '') && prev) {
+        return prev;
+      }
+      return detectedFmt ? `Tautan • ${detectedFmt}` : prev;
+    });
+
+    if (/^https?:\/\//i.test(trimmedUrl) && !trimmedUrl.includes('drive.google.com') && !trimmedUrl.includes('docs.google.com')) {
+      let cancelled = false;
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 3500);
+      fetch(trimmedUrl, { method: 'HEAD', signal: controller.signal })
+        .then((res) => {
+          if (cancelled || !res.ok) return;
+          const contentLen = res.headers.get('content-length');
+          const contentType = res.headers.get('content-type') || '';
+          let fmt = detectedFmt;
+          if (contentType.includes('pdf')) fmt = 'PDF';
+          else if (contentType.includes('word')) fmt = 'DOCX';
+          else if (contentType.includes('sheet') || contentType.includes('excel')) fmt = 'XLSX';
+          else if (contentType.includes('presentation')) fmt = 'PPTX';
+
+          if (contentLen && Number(contentLen) > 0) {
+            const formatted = formatDokumenBytes(Number(contentLen));
+            setUkuran(`${formatted} • ${fmt || 'FILE'}`);
+          } else if (fmt) {
+            setUkuran(`Tautan • ${fmt}`);
+          }
+        })
+        .catch(() => {
+          // Ignore CORS/network errors on external HEAD probes
+        })
+        .finally(() => {
+          window.clearTimeout(timeoutId);
+        });
+
+      return () => {
+        cancelled = true;
+        controller.abort();
+        window.clearTimeout(timeoutId);
+      };
+    }
+  }, [url, isOpen, uploadedFileName, initialData]);
 
   if (!isOpen) return null;
 
+  const handleDokumenFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploadError(null);
+
+    const formattedSize = formatDokumenBytes(file.size);
+    const formatExt = detectFormatFromFile(file);
+    const autoUkuran = `${formattedSize} • ${formatExt}`;
+    setUkuran(autoUkuran);
+    setUploadedFileName(file.name);
+
+    if (!judul.trim()) {
+      const cleanTitle = file.name
+        .replace(/\.[^/.]+$/, '')
+        .replace(/[_-]+/g, ' ')
+        .trim();
+      if (cleanTitle) setJudul(cleanTitle);
+    }
+
+    if (file.size > 24 * 1024 * 1024) {
+      setUploadError('Ukuran file maksimal 24 MB.');
+      return;
+    }
+
+    setIsUploadingFile(true);
+    try {
+      const res = await fetch('/api/upload-dokumen', {
+        method: 'POST',
+        headers: {
+          'Content-Type': file.type || 'application/octet-stream',
+          'X-File-Name': encodeURIComponent(file.name),
+        },
+        body: file,
+      });
+
+      if (res.ok) {
+        const data = (await res.json()) as {
+          url?: string;
+          ukuranLabel?: string;
+        };
+        if (data.url) {
+          setUrl(data.url);
+          if (data.ukuranLabel) setUkuran(data.ukuranLabel);
+          setIsUploadingFile(false);
+          return;
+        }
+      } else {
+        const errPayload = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        if (errPayload.error) {
+          setUploadError(errPayload.error);
+          setIsUploadingFile(false);
+          return;
+        }
+      }
+    } catch {
+      // Fall through to inline data URL fallback for small files
+    }
+
+    if (file.size <= 350 * 1024) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const resStr = ev.target?.result;
+        if (typeof resStr === 'string') {
+          setUrl(resStr);
+        } else {
+          setUploadError('Gagal membaca file dari perangkat.');
+        }
+        setIsUploadingFile(false);
+      };
+      reader.onerror = () => {
+        setUploadError('Gagal membaca file dari perangkat.');
+        setIsUploadingFile(false);
+      };
+      reader.readAsDataURL(file);
+    } else {
+      setUploadError(
+        'Server upload tidak merespons. Gunakan file < 350 KB atau tautan Google Drive.'
+      );
+      setIsUploadingFile(false);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedUrl = url.trim();
+    const finalUrl = trimmedUrl.startsWith('data:')
+      ? trimmedUrl
+      : trimmedUrl.slice(0, 512);
+    const fallbackUkuran = trimmedUrl
+      ? `Tautan • ${detectFormatFromUrl(trimmedUrl) || 'Web'}`
+      : 'Dokumen Digital';
+
     onSave({
-      kode: kode.trim().slice(0, 32),
+      kode: (kode || nextCode).trim().slice(0, 32),
       kategori,
       judul: judul.trim().slice(0, 256),
       tanggal: tanggal.trim().slice(0, 64),
-      ukuran: ukuran.trim().slice(0, 64),
-      url: url.trim().slice(0, 512),
+      ukuran: (ukuran.trim() || fallbackUkuran).slice(0, 64),
+      url: finalUrl,
     });
   };
 
@@ -816,8 +1024,8 @@ export const DokumenModal: React.FC<DokumenModalProps> = ({
       id="dokumen-modal"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
     >
-      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between">
+      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between shrink-0">
           <h3 className="text-base font-bold">
             {initialData
               ? 'Edit Dokumen Kurikulum'
@@ -831,39 +1039,23 @@ export const DokumenModal: React.FC<DokumenModalProps> = ({
             <X className="w-5 h-5" />
           </button>
         </div>
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Kode Dokumen
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={32}
-                value={kode}
-                onChange={(e) => setKode(e.target.value)}
-                placeholder="Contoh: KSP-2027"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Kategori Dokumen
-              </label>
-              <select
-                value={kategori}
-                onChange={(e) =>
-                  setKategori(e.target.value as DokumenItem['kategori'])
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-              >
-                <option value="Kurikulum">Kurikulum Satuan (KSP)</option>
-                <option value="SK & Regulasi">SK & Regulasi Akademik</option>
-                <option value="Perangkat Ajar">CP, ATP & Modul Ajar</option>
-                <option value="Asesmen">Panduan Asesmen & Rapor</option>
-              </select>
-            </div>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Kategori Dokumen
+            </label>
+            <select
+              value={kategori}
+              onChange={(e) =>
+                setKategori(e.target.value as DokumenItem['kategori'])
+              }
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+            >
+              <option value="Kurikulum">Kurikulum Satuan (KSP)</option>
+              <option value="SK & Regulasi">SK & Regulasi Akademik</option>
+              <option value="Perangkat Ajar">CP, ATP & Modul Ajar</option>
+              <option value="Asesmen">Panduan Asesmen & Rapor</option>
+            </select>
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
@@ -879,49 +1071,81 @@ export const DokumenModal: React.FC<DokumenModalProps> = ({
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
             />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Unggah File dari Perangkat atau Tautan Eksternal */}
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                File Dokumen / Tautan Unduhan
+              </label>
+              <input
+                ref={docFileInputRef}
+                type="file"
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.txt,.zip,.rar,.png,.jpg,.jpeg,.webp"
+                onChange={handleDokumenFileChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={isUploadingFile}
+                onClick={() => docFileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-60"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                {isUploadingFile
+                  ? 'Mengunggah File...'
+                  : 'Unggah dari Perangkat'}
+              </button>
+            </div>
+
+            {uploadError && (
+              <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 rounded-xl px-3 py-2">
+                {uploadError}
+              </p>
+            )}
+
+            {uploadedFileName && (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 text-xs">
+                <div className="min-w-0">
+                  <p className="font-bold text-emerald-800 dark:text-emerald-200 truncate">
+                    {uploadedFileName}
+                  </p>
+                  <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                    {ukuran || 'Siap disimpan'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUploadedFileName('');
+                    setUrl('');
+                    setUkuran('');
+                    setUploadError(null);
+                  }}
+                  className="px-2 py-1 rounded-lg bg-white/80 dark:bg-slate-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold hover:bg-rose-50 shrink-0"
+                >
+                  Hapus
+                </button>
+              </div>
+            )}
+
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Tanggal Terbit
+              <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                Atau Masukkan Tautan Unduhan / Google Drive (Opsional):
               </label>
               <input
                 type="text"
-                required
-                maxLength={64}
-                value={tanggal}
-                onChange={(e) => setTanggal(e.target.value)}
-                placeholder="Contoh: 07 Des 2026"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Ukuran & Format File
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={64}
-                value={ukuran}
-                onChange={(e) => setUkuran(e.target.value)}
-                placeholder="Contoh: 2.4 MB • PDF"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                value={url.startsWith('data:') ? '' : url}
+                onChange={(e) => {
+                  setUploadedFileName('');
+                  setUploadError(null);
+                  setUrl(e.target.value);
+                }}
+                placeholder="https://drive.google.com/... atau otomatis dari unggahan"
+                className="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono focus:ring-2 focus:ring-emerald-500 outline-none"
               />
             </div>
           </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Tautan Unduhan / Google Drive (Opsional)
-            </label>
-            <input
-              type="url"
-              maxLength={512}
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://drive.google.com/..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-mono focus:ring-2 focus:ring-emerald-500 outline-none"
-            />
-          </div>
+
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
             <button
               type="button"
@@ -932,7 +1156,8 @@ export const DokumenModal: React.FC<DokumenModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
+              disabled={isUploadingFile}
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm disabled:opacity-60"
             >
               Simpan Dokumen
             </button>
@@ -2876,6 +3101,196 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
     </div>
   );
 };
+
+interface LinkTerkaitModalProps {
+  isOpen: boolean;
+  initialData: LinkTerkaitItem | null;
+  onClose: () => void;
+  onSave: (item: LinkTerkaitItem) => void;
+}
+
+export const LinkTerkaitModal: React.FC<LinkTerkaitModalProps> = ({
+  isOpen,
+  initialData,
+  onClose,
+  onSave,
+}) => {
+  const [judul, setJudul] = useState('');
+  const [kategori, setKategori] = useState<LinkTerkaitKategori>('Pemerintah');
+  const [url, setUrl] = useState('');
+  const [keterangan, setKeterangan] = useState('');
+  const [urlError, setUrlError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialData) {
+      setJudul(initialData.judul);
+      setKategori(initialData.kategori);
+      setUrl(initialData.url);
+      setKeterangan(initialData.keterangan || '');
+    } else {
+      setJudul('');
+      setKategori('Pemerintah');
+      setUrl('');
+      setKeterangan('');
+    }
+    setUrlError(null);
+  }, [initialData, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const rawUrl = url.trim();
+    if (!rawUrl) {
+      setUrlError('URL tujuan wajib diisi.');
+      return;
+    }
+
+    const lowered = rawUrl.toLowerCase();
+    if (
+      lowered.startsWith('javascript:') ||
+      lowered.startsWith('data:') ||
+      lowered.startsWith('vbscript:')
+    ) {
+      setUrlError('Protokol tautan tidak diizinkan.');
+      return;
+    }
+
+    const normalizedUrl =
+      /^https?:\/\//i.test(rawUrl) || rawUrl.startsWith('/')
+        ? rawUrl
+        : `https://${rawUrl}`;
+
+    if (/^https?:\/\//i.test(normalizedUrl)) {
+      try {
+        new URL(normalizedUrl);
+      } catch {
+        setUrlError('Format URL tidak valid. Contoh: https://dapo.kemendikdasmen.go.id');
+        return;
+      }
+    }
+
+    onSave({
+      id: initialData?.id ?? Date.now(),
+      judul: judul.trim().slice(0, 80),
+      kategori,
+      url: normalizedUrl.slice(0, 512),
+      keterangan: keterangan.trim().slice(0, 120),
+    });
+  };
+
+  return (
+    <div
+      id="link-terkait-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
+    >
+      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2">
+            <Link2 className="w-5 h-5 text-blue-100" />
+            <h3 className="text-base font-bold">
+              {initialData ? 'Edit Link Terkait' : 'Tambah Link Terkait'}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-white/15 text-blue-100 hover:text-white"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Judul Tautan / Layanan
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={80}
+              value={judul}
+              onChange={(e) => setJudul(e.target.value)}
+              placeholder="Contoh: Dapodik Kemendikdasmen"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Kategori Tautan
+            </label>
+            <select
+              value={kategori}
+              onChange={(e) =>
+                setKategori(e.target.value as LinkTerkaitKategori)
+              }
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none"
+            >
+              <option value="Pemerintah">Layanan Pemerintah (Dapodik, e-Rapor)</option>
+              <option value="Internal Sekolah">Aplikasi Belajar & Ujian Internal</option>
+              <option value="Media Sosial & Kontak">Media Sosial & Kontak Resmi</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              URL Tujuan
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={512}
+              value={url}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                if (urlError) setUrlError(null);
+              }}
+              placeholder="https://..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+            {urlError && (
+              <p className="mt-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                {urlError}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Keterangan Singkat (Opsional)
+            </label>
+            <input
+              type="text"
+              maxLength={120}
+              value={keterangan}
+              onChange={(e) => setKeterangan(e.target.value)}
+              placeholder="Contoh: Pengolahan nilai rapor peserta didik"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
+            >
+              Simpan Link
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
 
 
 

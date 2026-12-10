@@ -7,6 +7,45 @@ import { createServer as createViteServer } from 'vite';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DATA_STORE_PATH = path.join(__dirname, 'curriculum-data.json');
+const DOKUMEN_UPLOADS_DIR = path.join(__dirname, 'uploads', 'dokumen');
+
+const ALLOWED_DOC_EXTENSIONS = new Set([
+  '.pdf',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.csv',
+  '.ppt',
+  '.pptx',
+  '.txt',
+  '.zip',
+  '.rar',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+]);
+
+function formatFileSizeBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  const mb = bytes / (1024 * 1024);
+  return `${mb.toFixed(mb >= 10 ? 1 : 2).replace(/\.0+$/, '')} MB`;
+}
+
+function getFileFormatLabel(fileName: string, mimeType: string): string {
+  const ext = path.extname(fileName).replace('.', '').toUpperCase();
+  if (ext) return ext;
+  if (mimeType === 'application/pdf') return 'PDF';
+  if (mimeType.includes('word')) return 'DOCX';
+  if (mimeType.includes('sheet') || mimeType.includes('excel')) return 'XLSX';
+  if (mimeType.includes('presentation') || mimeType.includes('powerpoint')) {
+    return 'PPTX';
+  }
+  if (mimeType.startsWith('image/')) return 'IMG';
+  return 'FILE';
+}
 
 const VALID_MODULE_IDS = new Set([
   'kalender',
@@ -16,6 +55,7 @@ const VALID_MODULE_IDS = new Set([
   'walikelas',
   'drive',
   'berita',
+  'links',
   'settings',
 ]);
 
@@ -251,6 +291,89 @@ async function startServer() {
     allModules[moduleId] = entry;
     writeStoredModules(allModules);
     res.json({ ok: true, updatedAt: entry.updatedAt });
+  });
+
+  app.post(
+    '/api/upload-dokumen',
+    express.raw({ type: '*/*', limit: '25mb' }),
+    (req, res) => {
+      try {
+        const rawHeaderName = req.headers['x-file-name'];
+        const decodedName =
+          typeof rawHeaderName === 'string' && rawHeaderName.trim()
+            ? decodeURIComponent(rawHeaderName.trim())
+            : 'dokumen.pdf';
+        const baseName = path.basename(decodedName);
+        const ext = path.extname(baseName).toLowerCase();
+
+        if (!ALLOWED_DOC_EXTENSIONS.has(ext)) {
+          res.status(400).json({
+            error:
+              'Format file tidak didukung. Gunakan PDF, Word, Excel, PowerPoint, gambar, atau ZIP/RAR.',
+          });
+          return;
+        }
+
+        const bodyBuffer = Buffer.isBuffer(req.body) ? req.body : null;
+        if (!bodyBuffer || bodyBuffer.length === 0) {
+          res.status(400).json({ error: 'File kosong atau gagal dibaca.' });
+          return;
+        }
+
+        fs.mkdirSync(DOKUMEN_UPLOADS_DIR, { recursive: true });
+        const safeName = baseName.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const uniquePrefix = `${Date.now()}-${Math.random()
+          .toString(36)
+          .slice(2, 7)}`;
+        const storedFileName = `${uniquePrefix}-${safeName}`;
+        const targetPath = path.join(DOKUMEN_UPLOADS_DIR, storedFileName);
+
+        fs.writeFileSync(targetPath, bodyBuffer);
+
+        const mimeType =
+          typeof req.headers['content-type'] === 'string'
+            ? req.headers['content-type']
+            : 'application/octet-stream';
+        const formattedSize = formatFileSizeBytes(bodyBuffer.length);
+        const format = getFileFormatLabel(baseName, mimeType);
+
+        res.json({
+          ok: true,
+          url: `/uploads/dokumen/${encodeURIComponent(storedFileName)}`,
+          fileName: baseName,
+          sizeBytes: bodyBuffer.length,
+          formattedSize,
+          format,
+          ukuranLabel: `${formattedSize} • ${format}`,
+        });
+      } catch (err) {
+        console.error('Error uploading dokumen:', err);
+        res.status(500).json({ error: 'Gagal menyimpan file dokumen.' });
+      }
+    }
+  );
+
+  app.get('/uploads/dokumen/:filename', (req, res) => {
+    try {
+      const safeFile = path.basename(req.params.filename || '');
+      if (!safeFile) {
+        res.status(400).send('Nama file tidak valid.');
+        return;
+      }
+      const resolvedDir = path.resolve(DOKUMEN_UPLOADS_DIR);
+      const resolvedFile = path.resolve(resolvedDir, safeFile);
+      if (
+        !resolvedFile.startsWith(resolvedDir + path.sep) ||
+        !fs.existsSync(resolvedFile)
+      ) {
+        res.status(404).send('File dokumen tidak ditemukan.');
+        return;
+      }
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.sendFile(resolvedFile);
+    } catch {
+      res.status(500).send('Gagal memuat file dokumen.');
+    }
   });
 
   app.get('/api/drive-folder', async (req, res) => {

@@ -152,6 +152,7 @@ export type CurriculumModuleId =
   | 'walikelas'
   | 'drive'
   | 'berita'
+  | 'links'
   | 'settings';
 
 export interface CurriculumModuleDoc<T> {

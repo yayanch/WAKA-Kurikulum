@@ -88,6 +88,19 @@ export interface BeritaItem {
   gambarBadan?: string[];
 }
 
+export type LinkTerkaitKategori =
+  | 'Pemerintah'
+  | 'Internal Sekolah'
+  | 'Media Sosial & Kontak';
+
+export interface LinkTerkaitItem {
+  id: number;
+  judul: string;
+  kategori: LinkTerkaitKategori;
+  url: string;
+  keterangan: string;
+}
+
 export const STORAGE_KEYS = {
   KALENDER: 'smkn6garut_kalender_akademik_v1',
   KALENDER_SOURCE: 'smkn6garut_kalender_source_v1',
@@ -100,6 +113,7 @@ export const STORAGE_KEYS = {
   WALIKELAS_SOURCE: 'smkn6garut_wali_kelas_source_v1',
   DRIVE: 'smkn6garut_hasil_ujian_drive_v5',
   BERITA: 'smkn6garut_berita_kurikulum_v1',
+  LINKS: 'smkn6garut_link_terkait_v1',
   ADMIN: 'smkn6garut_admin_logged_in_v1',
   THEME: 'smkn6garut_theme_v1',
 };
@@ -618,4 +632,64 @@ export const defaultBeritaData: BeritaItem[] = [
     isi: 'Bidang Kurikulum bersama masing-masing Kepala Program Keahlian telah menyelenggarakan sosialisasi kesiapan Uji Kompetensi Kejuruan (UKK) Tahun Ajaran 2026/2027. Kegiatan ini memetakan standar kompetensi industri mitra (DUDI), jadwal pra-UKK, serta kelengkapan portofolio praktik peserta didik kelas XII sebelum pelaksanaan Try Out pada Maret 2027.',
   },
 ];
+
+export const defaultLinkTerkaitData: LinkTerkaitItem[] = [
+  {
+    id: 1,
+    judul: 'Dapodik Kemendikdasmen',
+    kategori: 'Pemerintah',
+    url: 'https://dapo.kemendikdasmen.go.id/',
+    keterangan: 'Portal data pokok pendidikan & sinkronisasi kurikulum',
+  },
+  {
+    id: 2,
+    judul: 'e-Rapor SMK',
+    kategori: 'Pemerintah',
+    url: 'https://erapor.smkn6garut.sch.id/',
+    keterangan: 'Pengolahan nilai akademik & pencetakan rapor SMK',
+  },
+  {
+    id: 3,
+    judul: 'Info GTK & PTK',
+    kategori: 'Pemerintah',
+    url: 'https://info.gtk.kemdikbud.go.id/',
+    keterangan: 'Verifikasi data pendidik & beban mengajar guru',
+  },
+  {
+    id: 4,
+    judul: 'Portal Ujian CBT Sekolah',
+    kategori: 'Internal Sekolah',
+    url: 'https://cbt.smkn6garut.sch.id/',
+    keterangan: 'Pelaksanaan ujian SAS, STS & asesmen komputer',
+  },
+  {
+    id: 5,
+    judul: 'LMS / E-Learning Kurikulum',
+    kategori: 'Internal Sekolah',
+    url: 'https://lms.smkn6garut.sch.id/',
+    keterangan: 'Materi pembelajaran daring & penugasan siswa',
+  },
+  {
+    id: 6,
+    judul: 'Website Resmi SMKN 6 Garut',
+    kategori: 'Media Sosial & Kontak',
+    url: 'https://smkn6garut.sch.id/',
+    keterangan: 'Profil sekolah, berita & informasi PPDB resmi',
+  },
+  {
+    id: 7,
+    judul: 'Instagram Resmi Sekolah',
+    kategori: 'Media Sosial & Kontak',
+    url: 'https://www.instagram.com/smkn6garut/',
+    keterangan: 'Dokumentasi kegiatan & pengumuman harian',
+  },
+  {
+    id: 8,
+    judul: 'Layanan Kontak Kurikulum',
+    kategori: 'Media Sosial & Kontak',
+    url: 'https://wa.me/628110000000',
+    keterangan: 'Pusat bantuan akademik & koordinasi wali kelas',
+  },
+];
+
 
