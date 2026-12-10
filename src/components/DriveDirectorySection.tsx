@@ -5,6 +5,7 @@ import {
   Download,
   Edit3,
   ExternalLink,
+  Eye,
   FileSpreadsheet,
   Folder,
   FolderPlus,
@@ -653,7 +654,7 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                                   title="Lihat di Google Drive"
                                   className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm inline-flex items-center justify-center transition-colors"
                                 >
-                                  <ExternalLink className="w-4 h-4" />
+                                  <Eye className="w-4 h-4" />
                                 </a>
                                 <a
                                   href={downloadHref}
@@ -714,7 +715,7 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                             title="Lihat di Google Drive"
                             className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white"
                           >
-                            <ExternalLink className="w-4 h-4" />
+                            <Eye className="w-4 h-4" />
                           </a>
                           <a
                             href={downloadHref}
@@ -1145,7 +1146,7 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                                         title="Lihat di Google Drive"
                                         className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm inline-flex items-center justify-center transition-colors"
                                       >
-                                        <ExternalLink className="w-4 h-4" />
+                                        <Eye className="w-4 h-4" />
                                       </a>
                                       <a
                                         href={downloadHref}
@@ -1237,7 +1238,7 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                                   title="Lihat di Google Drive"
                                   className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white"
                                 >
-                                  <ExternalLink className="w-4 h-4" />
+                                  <Eye className="w-4 h-4" />
                                 </a>
                                 <a
                                   href={downloadHref}
