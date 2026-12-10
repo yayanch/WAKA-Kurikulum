@@ -1590,7 +1590,17 @@ export default function App() {
   }, [currentActiveTab, isHeroSliderPaused, heroBeritaSlides.length]);
 
   return (
-    <div className="bg-slate-50 text-slate-800 dark:bg-navy-950 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col">
+    <div className="relative bg-gradient-to-br from-slate-100 via-sky-50/60 to-indigo-50/70 text-slate-800 dark:from-[#070E1A] dark:via-navy-950 dark:to-[#0C1A32] dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col">
+      {/* Ambient Gradient Orbs untuk Efek Kedalaman Glassmorphism */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden z-0 no-print"
+      >
+        <div className="absolute -top-28 -left-24 w-96 h-96 rounded-full bg-sky-300/30 dark:bg-sky-600/15 blur-3xl" />
+        <div className="absolute top-1/3 -right-24 w-[28rem] h-[28rem] rounded-full bg-indigo-300/25 dark:bg-blue-600/15 blur-3xl" />
+        <div className="absolute -bottom-24 left-1/3 w-96 h-96 rounded-full bg-emerald-200/25 dark:bg-indigo-700/15 blur-3xl" />
+      </div>
+
       {/* Top Header & Navigation */}
       <header className="sticky top-0 z-40 header-custom-gradient backdrop-blur-md text-white border-b border-white/20 shadow-lg no-print">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -1766,7 +1776,7 @@ export default function App() {
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {/* ========================================================= */}
         {/* TAB 1: BERANDA                                            */}
         {/* ========================================================= */}
@@ -2500,37 +2510,32 @@ export default function App() {
                 e.preventDefault();
                 switchTab('nilai');
               }}
-              className="cursor-pointer rounded-2xl p-6 bg-gradient-to-br from-[#1E40AF] to-[#2563EB] text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5"
+              className="cursor-pointer glass-card rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center">
-                    <FolderOpen className="w-6 h-6 text-white" />
+                  <div className="w-12 h-12 rounded-2xl bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                    <FolderOpen className="w-6 h-6" />
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      id="badge-beranda-drive"
-                      className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/15 text-white"
-                    >
-                      {driveFolders.length} Folder Drive
-                    </span>
-                    <span className="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-400 text-navy-950">
-                      GOOGLE DRIVE
-                    </span>
-                  </div>
+                  <span
+                    id="badge-beranda-drive"
+                    className="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300"
+                  >
+                    {driveFolders.length} Folder Drive
+                  </span>
                 </div>
                 <div>
-                  <h3 className="text-lg font-extrabold text-white">
+                  <h3 className="text-lg font-extrabold text-navy-900 dark:text-white">
                     Hasil Ujian
                   </h3>
-                  <p className="text-xs sm:text-sm text-blue-100 mt-1.5 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
                     Akses langsung folder Google Drive rekapitulasi nilai SAS,
                     STS, UKK, dan TKA/ABM secara terstruktur per tahun ajaran
                     dan semester.
                   </p>
                 </div>
               </div>
-              <div className="pt-3 border-t border-white/15 flex items-center justify-between text-xs sm:text-sm font-bold text-white">
+              <div className="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs sm:text-sm font-bold text-blue-700 dark:text-blue-400">
                 <span>Buka Direktori Hasil Ujian</span>
                 <ArrowRight className="w-4 h-4" />
               </div>
@@ -2954,7 +2959,7 @@ export default function App() {
                     {filteredKalender.map((item) => (
                       <div
                         key={item.originalIndex}
-                        className="p-4 rounded-2xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 shadow-sm space-y-2.5"
+                        className="glass-subcard p-4 rounded-2xl space-y-2.5"
                       >
                         <div className="flex items-center justify-between gap-2 flex-wrap">
                           <div className="flex items-center gap-1.5">
@@ -3429,7 +3434,7 @@ export default function App() {
                 filteredStaff.map((g) => (
                   <div
                     key={g.originalIndex}
-                    className="p-4 rounded-2xl bg-white/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 shadow-sm space-y-2.5 flex flex-col justify-between"
+                    className="glass-subcard p-4 rounded-2xl space-y-2.5 flex flex-col justify-between"
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
@@ -3737,7 +3742,7 @@ export default function App() {
                     {filteredDokumen.map((d) => (
                       <div
                         key={d.originalIndex}
-                        className="p-4 rounded-2xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between gap-3"
+                        className="glass-subcard p-4 rounded-2xl flex flex-col justify-between gap-3"
                       >
                         <div className="space-y-2">
                           <div className="flex items-center justify-between gap-2">
@@ -4521,7 +4526,7 @@ export default function App() {
                             <div
                               key={folder.id}
                               onClick={() => openInlineFolder(folder.id)}
-                              className="cursor-pointer p-4 rounded-2xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 shadow-sm space-y-3"
+                              className="cursor-pointer glass-subcard p-4 rounded-2xl space-y-3"
                             >
                               <div className="flex items-start justify-between gap-3">
                                 <div className="flex items-start gap-3">
@@ -5370,7 +5375,7 @@ export default function App() {
                     {filteredBerita.map((item) => (
                       <div
                         key={item.id}
-                        className="p-4 rounded-2xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 space-y-3"
+                        className="glass-subcard p-4 rounded-2xl space-y-3"
                       >
                         <div className="flex items-start gap-3">
                           {item.gambar ? (
@@ -5448,7 +5453,7 @@ export default function App() {
                     <article
                       key={item.id}
                       onClick={() => openBeritaArticle(item.id)}
-                      className="cursor-pointer rounded-2xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all overflow-hidden flex flex-col justify-between"
+                      className="cursor-pointer glass-subcard rounded-2xl hover:shadow-md hover:-translate-y-0.5 transition-all overflow-hidden flex flex-col justify-between"
                     >
                       <div>
                         {item.gambar && (
@@ -5535,9 +5540,9 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-white/80 dark:bg-navy-900/80 border-t border-slate-200 dark:border-slate-800 py-5 mt-8 no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <p className="font-semibold text-slate-700 dark:text-slate-300">
+      <footer className="relative z-10 bg-white/55 dark:bg-navy-900/50 backdrop-blur-xl border-t border-white/70 dark:border-white/10 py-5 mt-8 no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <p className="font-semibold text-slate-800 dark:text-slate-200">
             Kurikulum SMKN 6 Garut
           </p>
           <p>Tahun Ajaran 2026/2027 • Informasi dan Dokumentasi Akademik</p>
