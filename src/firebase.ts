@@ -9,6 +9,7 @@ import {
 } from 'firebase/auth';
 import {
   getFirestore,
+  initializeFirestore,
   doc,
   getDoc,
   getDocFromServer,
@@ -19,7 +20,22 @@ import {
 import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = (() => {
+  if (typeof window === 'undefined') {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalForceLongPolling: true,
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+})();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
@@ -211,6 +227,9 @@ export function handleFirestoreError(
 }
 
 async function testConnection() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
@@ -305,7 +324,7 @@ export async function fetchCurriculumModule<T>(
     // Fall through to local/Firestore check if server route is unreachable
   }
 
-  if (moduleId === 'drive' && !auth.currentUser && !authSessionToken) {
+  if (moduleId === 'drive' && !auth.currentUser) {
     return null;
   }
 
@@ -337,6 +356,17 @@ export async function fetchCurriculumModule<T>(
     }
     return null;
   } catch (error) {
+    const errCode =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code)
+        : '';
+    const errMessage = error instanceof Error ? error.message : String(error);
+    if (
+      errCode === 'unavailable' ||
+      errMessage.includes('the client is offline')
+    ) {
+      return null;
+    }
     handleFirestoreError(error, OperationType.GET, path);
   }
 }

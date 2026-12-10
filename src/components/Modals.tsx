@@ -27,6 +27,7 @@ import {
   Check,
   Minus,
   Plus,
+  FilePlus2,
 } from 'lucide-react';
 import {
   FONT_OPTIONS,
@@ -1775,6 +1776,346 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
               className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm"
             >
               Simpan Folder Drive
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+interface DriveFileLinkModalProps {
+  isOpen: boolean;
+  folders: DriveFolderItem[];
+  initialFolderId: number | null;
+  initialFile: {
+    folderId: number;
+    fileIndex: number;
+    file: DriveFileItem;
+  } | null;
+  onClose: () => void;
+  onSave: (payload: {
+    targetFolderId: number | '__NEW__';
+    newFolderTitle?: string;
+    newFolderCategory?: string;
+    file: DriveFileItem;
+    editIndex?: number;
+  }) => void;
+}
+
+function detectDriveFileTypeFromUrl(url: string, fallback = 'Dokumen'): string {
+  const lower = url.toLowerCase();
+  if (lower.includes('docs.google.com/spreadsheets')) return 'Spreadsheet';
+  if (lower.includes('docs.google.com/document')) return 'Dokumen Word';
+  if (lower.includes('docs.google.com/presentation')) return 'Presentasi';
+  if (lower.includes('drive.google.com/drive/folders')) return 'Folder';
+  if (lower.endsWith('.pdf')) return 'PDF';
+  if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv'))
+    return 'Spreadsheet';
+  if (lower.endsWith('.docx') || lower.endsWith('.doc')) return 'Dokumen Word';
+  if (lower.endsWith('.pptx') || lower.endsWith('.ppt')) return 'Presentasi';
+  return fallback;
+}
+
+function extractDriveFileIdFromUrl(url: string): string {
+  const pathMatch = url.match(/\/d\/([a-zA-Z0-9_-]{10,128})/);
+  if (pathMatch?.[1]) return pathMatch[1];
+  const queryMatch = url.match(/[?&]id=([a-zA-Z0-9_-]{10,128})/);
+  if (queryMatch?.[1]) return queryMatch[1];
+  return '';
+}
+
+function buildDirectDriveDownloadUrl(url: string, fileType: string): string {
+  const fileId = extractDriveFileIdFromUrl(url);
+  if (!fileId || fileType === 'Folder') return url;
+  if (url.includes('docs.google.com/spreadsheets')) {
+    return `https://docs.google.com/spreadsheets/d/${fileId}/export?format=xlsx`;
+  }
+  if (url.includes('docs.google.com/document')) {
+    return `https://docs.google.com/document/d/${fileId}/export?format=pdf`;
+  }
+  if (url.includes('docs.google.com/presentation')) {
+    return `https://docs.google.com/presentation/d/${fileId}/export?format=pdf`;
+  }
+  return `https://drive.google.com/uc?export=download&id=${fileId}`;
+}
+
+export const DriveFileLinkModal: React.FC<DriveFileLinkModalProps> = ({
+  isOpen,
+  folders,
+  initialFolderId,
+  initialFile,
+  onClose,
+  onSave,
+}) => {
+  const [targetFolderId, setTargetFolderId] = useState<string>('__NEW__');
+  const [newFolderTitle, setNewFolderTitle] = useState('');
+  const [newFolderCategory, setNewFolderCategory] = useState('Umum');
+  const [fileName, setFileName] = useState('');
+  const [fileUrl, setFileUrl] = useState('');
+  const [fileType, setFileType] = useState('auto');
+  const [fileSize, setFileSize] = useState('');
+  const [urlError, setUrlError] = useState(false);
+
+  useEffect(() => {
+    setUrlError(false);
+    if (initialFile) {
+      setTargetFolderId(String(initialFile.folderId));
+      setNewFolderTitle('');
+      setNewFolderCategory('Umum');
+      setFileName(initialFile.file.name || '');
+      setFileUrl(initialFile.file.webViewLink || '');
+      setFileType(initialFile.file.type || 'Dokumen');
+      setFileSize(
+        initialFile.file.size && initialFile.file.size !== '-'
+          ? initialFile.file.size
+          : ''
+      );
+    } else {
+      const preferredId =
+        initialFolderId !== null
+          ? initialFolderId
+          : folders.length > 0
+          ? folders[0].id
+          : null;
+      setTargetFolderId(preferredId !== null ? String(preferredId) : '__NEW__');
+      setNewFolderTitle('');
+      setNewFolderCategory('Umum');
+      setFileName('');
+      setFileUrl('');
+      setFileType('auto');
+      setFileSize('');
+    }
+  }, [initialFile, initialFolderId, folders, isOpen]);
+
+  if (!isOpen) return null;
+
+  const isEditing = initialFile !== null;
+  const isFolderLocked = isEditing || initialFolderId !== null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedUrl = fileUrl.trim().slice(0, 512);
+    if (
+      !trimmedUrl.startsWith('http://') &&
+      !trimmedUrl.startsWith('https://')
+    ) {
+      setUrlError(true);
+      return;
+    }
+
+    const resolvedType =
+      fileType === 'auto'
+        ? detectDriveFileTypeFromUrl(trimmedUrl, 'Dokumen')
+        : fileType;
+    const resolvedId =
+      extractDriveFileIdFromUrl(trimmedUrl) ||
+      initialFile?.file.id ||
+      `manual-${Date.now()}`;
+    const todayLabel = new Date().toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+
+    const filePayload: DriveFileItem = {
+      id: resolvedId,
+      name: fileName.trim().slice(0, 128),
+      type: resolvedType,
+      size: fileSize.trim().slice(0, 32) || '-',
+      updated: initialFile?.file.updated || todayLabel,
+      webViewLink: trimmedUrl,
+      webContentLink: buildDirectDriveDownloadUrl(trimmedUrl, resolvedType),
+      isManualLink: true,
+    };
+
+    const resolvedTarget: number | '__NEW__' =
+      targetFolderId === '__NEW__' ? '__NEW__' : Number(targetFolderId);
+
+    onSave({
+      targetFolderId: resolvedTarget,
+      newFolderTitle:
+        resolvedTarget === '__NEW__'
+          ? newFolderTitle.trim().slice(0, 256) || 'Kumpulan File Google Drive'
+          : undefined,
+      newFolderCategory:
+        resolvedTarget === '__NEW__' ? newFolderCategory : undefined,
+      file: filePayload,
+      editIndex: initialFile ? initialFile.fileIndex : undefined,
+    });
+  };
+
+  return (
+    <div
+      id="lainnya-file-link-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
+    >
+      <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#0F766E] to-[#0284C7] text-white flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <FilePlus2 className="w-5 h-5" />
+            <h3 className="text-base font-bold">
+              {isEditing
+                ? 'Edit Link File Google Drive'
+                : 'Tambah Link File Google Drive'}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-white/15 text-sky-100 hover:text-white"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          {!isFolderLocked && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Simpan ke Folder
+              </label>
+              <select
+                value={targetFolderId}
+                onChange={(e) => setTargetFolderId(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+              >
+                {folders.map((folder) => (
+                  <option key={folder.id} value={String(folder.id)}>
+                    {folder.judul} ({folder.jenis})
+                  </option>
+                ))}
+                <option value="__NEW__">+ Buat Folder Baru...</option>
+              </select>
+            </div>
+          )}
+
+          {targetFolderId === '__NEW__' && !isFolderLocked && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-teal-50/70 dark:bg-slate-800/70 border border-teal-200/80 dark:border-slate-700">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Nama Folder Baru
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={256}
+                  value={newFolderTitle}
+                  onChange={(e) => setNewFolderTitle(e.target.value)}
+                  placeholder="Contoh: Arsip Berkas & Link File Drive"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Kategori
+                </label>
+                <select
+                  value={newFolderCategory}
+                  onChange={(e) => setNewFolderCategory(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+                >
+                  <option value="Umum">Umum</option>
+                  <option value="Kegiatan">Kegiatan</option>
+                  <option value="Administrasi">Administrasi</option>
+                  <option value="Dokumentasi">Dokumentasi</option>
+                  <option value="Lainnya">Lainnya</option>
+                </select>
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Nama / Judul File
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={128}
+              value={fileName}
+              onChange={(e) => setFileName(e.target.value)}
+              placeholder="Contoh: Jadwal_Kegiatan_Sekolah_2026.pdf"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              URL Link File Google Drive
+            </label>
+            <input
+              type="url"
+              required
+              maxLength={512}
+              value={fileUrl}
+              onChange={(e) => {
+                setFileUrl(e.target.value);
+                if (urlError) setUrlError(false);
+              }}
+              placeholder="https://drive.google.com/file/d/.../view"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-mono focus:ring-2 focus:ring-sky-500 outline-none"
+            />
+            {urlError ? (
+              <p className="text-[11px] font-semibold text-rose-600 mt-1">
+                Masukkan URL tautan yang valid diawali https:// atau http://.
+              </p>
+            ) : (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                Mendukung tautan file Google Drive, Google Docs, Google Sheets,
+                atau Google Slides.
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Format File
+              </label>
+              <select
+                value={fileType}
+                onChange={(e) => setFileType(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+              >
+                <option value="auto">Deteksi Otomatis dari Link</option>
+                <option value="PDF">PDF</option>
+                <option value="Spreadsheet">Spreadsheet</option>
+                <option value="Dokumen Word">Dokumen Word</option>
+                <option value="Presentasi">Presentasi</option>
+                <option value="Gambar">Gambar</option>
+                <option value="Dokumen">Dokumen</option>
+                <option value="Folder">Folder</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Ukuran File (Opsional)
+              </label>
+              <input
+                type="text"
+                maxLength={32}
+                value={fileSize}
+                onChange={(e) => setFileSize(e.target.value)}
+                placeholder="Contoh: 1.2 MB"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm"
+            >
+              {isEditing ? 'Simpan Perubahan' : 'Simpan Link File'}
             </button>
           </div>
         </form>

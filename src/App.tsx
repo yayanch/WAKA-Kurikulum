@@ -52,6 +52,7 @@ import {
   StaffItem,
   DokumenItem,
   WaliKelasItem,
+  DriveFileItem,
   DriveFolderItem,
   BeritaItem,
   LinkTerkaitItem,
@@ -86,6 +87,7 @@ import {
   DokumenModal,
   WaliKelasModal,
   DriveFolderModal,
+  DriveFileLinkModal,
   LogoSettingsModal,
   HeaderGradientColors,
   LinkTerkaitModal,
@@ -476,6 +478,20 @@ export default function App() {
 
   const [lainnyaModalOpen, setLainnyaModalOpen] = useState(false);
   const [lainnyaEditId, setLainnyaEditId] = useState<number | null>(null);
+  const [lainnyaFileLinkModalOpen, setLainnyaFileLinkModalOpen] =
+    useState(false);
+  const [lainnyaFileLinkTargetFolderId, setLainnyaFileLinkTargetFolderId] =
+    useState<number | null>(null);
+  const [lainnyaEditingFile, setLainnyaEditingFile] = useState<{
+    folderId: number;
+    fileIndex: number;
+    file: DriveFileItem;
+  } | null>(null);
+  const [pendingDeleteLainnyaFile, setPendingDeleteLainnyaFile] = useState<{
+    folderId: number;
+    fileIndex: number;
+    file: DriveFileItem;
+  } | null>(null);
 
   const [isEditingBerita, setIsEditingBerita] = useState<boolean>(
     () => resolveEditArticleIdFromUrl() !== null
@@ -4050,6 +4066,22 @@ export default function App() {
             setLainnyaModalOpen(true);
           }}
           onRequestDelete={(folderId) => setPendingDeleteLainnyaId(folderId)}
+          onOpenAddFileLinkModal={(folderId) => {
+            if (!isAdminLoggedIn) return;
+            setLainnyaEditingFile(null);
+            setLainnyaFileLinkTargetFolderId(folderId);
+            setLainnyaFileLinkModalOpen(true);
+          }}
+          onOpenEditFileLinkModal={(folderId, fileIndex, file) => {
+            if (!isAdminLoggedIn) return;
+            setLainnyaEditingFile({ folderId, fileIndex, file });
+            setLainnyaFileLinkTargetFolderId(folderId);
+            setLainnyaFileLinkModalOpen(true);
+          }}
+          onDeleteFileLink={(folderId, fileIndex, file) => {
+            if (!isAdminLoggedIn) return;
+            setPendingDeleteLainnyaFile({ folderId, fileIndex, file });
+          }}
           onResetDefault={() => {
             updateLainnyaData(
               JSON.parse(JSON.stringify(defaultLainnyaFolders)),
@@ -4859,6 +4891,34 @@ export default function App() {
       />
 
       <DeleteConfirmModal
+        isOpen={pendingDeleteLainnyaFile !== null}
+        description={
+          pendingDeleteLainnyaFile
+            ? `Tautan file "${pendingDeleteLainnyaFile.file.name}" akan dihapus dari folder ini.`
+            : 'Tautan file Google Drive ini akan dihapus.'
+        }
+        onClose={() => setPendingDeleteLainnyaFile(null)}
+        onConfirm={() => {
+          if (pendingDeleteLainnyaFile && isAdminLoggedIn) {
+            const { folderId, fileIndex } = pendingDeleteLainnyaFile;
+            const next = lainnyaFolders.map((folder) => {
+              if (folder.id !== folderId) return folder;
+              const currentFiles = Array.isArray(folder.files)
+                ? folder.files
+                : [];
+              return {
+                ...folder,
+                files: currentFiles.filter((_, idx) => idx !== fileIndex),
+              };
+            });
+            updateLainnyaData(next, 'Edit Manual Admin Kurikulum');
+            showToast('Tautan file Drive berhasil dihapus.');
+          }
+          setPendingDeleteLainnyaFile(null);
+        }}
+      />
+
+      <DeleteConfirmModal
         isOpen={pendingDeleteLinkId !== null}
         description={
           pendingDeleteLink
@@ -5071,6 +5131,112 @@ export default function App() {
               : 'Folder Lain-lain baru berhasil ditambahkan.'
           );
           setLainnyaModalOpen(false);
+        }}
+      />
+
+      <DriveFileLinkModal
+        isOpen={lainnyaFileLinkModalOpen}
+        folders={lainnyaFolders}
+        initialFolderId={lainnyaFileLinkTargetFolderId}
+        initialFile={lainnyaEditingFile}
+        onClose={() => {
+          setLainnyaFileLinkModalOpen(false);
+          setLainnyaEditingFile(null);
+        }}
+        onSave={(payload) => {
+          if (!isAdminLoggedIn) return;
+          let workingFolders = lainnyaFolders;
+          const isEditing =
+            lainnyaEditingFile !== null && payload.editIndex !== undefined;
+
+          if (isEditing && lainnyaEditingFile) {
+            const sourceFolderId = lainnyaEditingFile.folderId;
+            const sourceFileIndex = lainnyaEditingFile.fileIndex;
+            if (payload.targetFolderId === sourceFolderId) {
+              workingFolders = workingFolders.map((folder) => {
+                if (folder.id !== sourceFolderId) return folder;
+                const currentFiles = Array.isArray(folder.files)
+                  ? folder.files
+                  : [];
+                return {
+                  ...folder,
+                  files: currentFiles.map((fileItem, idx) =>
+                    idx === sourceFileIndex ? payload.file : fileItem
+                  ),
+                };
+              });
+            } else {
+              workingFolders = workingFolders.map((folder) => {
+                if (folder.id !== sourceFolderId) return folder;
+                const currentFiles = Array.isArray(folder.files)
+                  ? folder.files
+                  : [];
+                return {
+                  ...folder,
+                  files: currentFiles.filter((_, idx) => idx !== sourceFileIndex),
+                };
+              });
+              if (payload.targetFolderId === '__NEW__') {
+                const newFolder: DriveFolderItem = {
+                  id: Date.now(),
+                  judul:
+                    payload.newFolderTitle?.trim() || 'Dokumen Drive Lainnya',
+                  jenis: payload.newFolderCategory || 'Umum',
+                  tahun: 'TA 2026/2027',
+                  semester: 'Ganjil',
+                  kelas: '',
+                  url: payload.file.webViewLink || 'https://drive.google.com',
+                  keterangan: 'Kumpulan tautan file Google Drive.',
+                  files: [payload.file],
+                };
+                workingFolders = [newFolder, ...workingFolders];
+              } else {
+                workingFolders = workingFolders.map((folder) => {
+                  if (folder.id !== payload.targetFolderId) return folder;
+                  const currentFiles = Array.isArray(folder.files)
+                    ? folder.files
+                    : [];
+                  return {
+                    ...folder,
+                    files: [payload.file, ...currentFiles],
+                  };
+                });
+              }
+            }
+          } else if (payload.targetFolderId === '__NEW__') {
+            const newFolder: DriveFolderItem = {
+              id: Date.now(),
+              judul: payload.newFolderTitle?.trim() || 'Dokumen Drive Lainnya',
+              jenis: payload.newFolderCategory || 'Umum',
+              tahun: 'TA 2026/2027',
+              semester: 'Ganjil',
+              kelas: '',
+              url: payload.file.webViewLink || 'https://drive.google.com',
+              keterangan: 'Kumpulan tautan file Google Drive.',
+              files: [payload.file],
+            };
+            workingFolders = [newFolder, ...workingFolders];
+          } else {
+            workingFolders = workingFolders.map((folder) => {
+              if (folder.id !== payload.targetFolderId) return folder;
+              const currentFiles = Array.isArray(folder.files)
+                ? folder.files
+                : [];
+              return {
+                ...folder,
+                files: [payload.file, ...currentFiles],
+              };
+            });
+          }
+
+          updateLainnyaData(workingFolders, 'Edit Manual Admin Kurikulum');
+          showToast(
+            isEditing
+              ? 'Link file Drive berhasil diperbarui.'
+              : 'Link file Drive berhasil ditambahkan.'
+          );
+          setLainnyaFileLinkModalOpen(false);
+          setLainnyaEditingFile(null);
         }}
       />
 

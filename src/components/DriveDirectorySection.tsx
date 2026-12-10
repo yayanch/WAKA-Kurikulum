@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   Folder,
   FolderPlus,
+  Link2,
   Lock,
   LogIn,
   RefreshCw,
@@ -56,6 +57,17 @@ interface DriveDirectorySectionProps {
   onOpenEditModal: (folderId: number) => void;
   onRequestDelete: (folderId: number) => void;
   onResetDefault: () => void;
+  onOpenAddFileLinkModal?: (folderId: number | null) => void;
+  onOpenEditFileLinkModal?: (
+    folderId: number,
+    fileIndex: number,
+    file: DriveFileItem
+  ) => void;
+  onDeleteFileLink?: (
+    folderId: number,
+    fileIndex: number,
+    file: DriveFileItem
+  ) => void;
   onFoldersSynced: (
     updatedFolders: DriveFolderItem[],
     persistToBackend: boolean
@@ -92,6 +104,9 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
   onOpenEditModal,
   onRequestDelete,
   onResetDefault,
+  onOpenAddFileLinkModal,
+  onOpenEditFileLinkModal,
+  onDeleteFileLink,
   onFoldersSynced,
   onOpenLogin,
   onBackHome,
@@ -210,10 +225,17 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
     .split(/\s+/)
     .filter(Boolean);
 
-  const filteredInlineFolderFiles: DriveFileItem[] =
+  const activeInlineFolderFilesWithIndex = activeInlineFolderFiles.map(
+    (file, originalIndex) => ({ file, originalIndex })
+  );
+
+  const filteredInlineFolderFiles: {
+    file: DriveFileItem;
+    originalIndex: number;
+  }[] =
     inlineSearchTerms.length === 0
-      ? activeInlineFolderFiles
-      : activeInlineFolderFiles.filter((file) => {
+      ? activeInlineFolderFilesWithIndex
+      : activeInlineFolderFilesWithIndex.filter(({ file }) => {
           const fileText = [file.name, file.type || '', file.updated || '']
             .join(' ')
             .toLowerCase();
@@ -258,15 +280,17 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
       }
 
       if (files !== null) {
+        const manualFiles = (folder.files || []).filter((f) => f.isManualLink);
+        const mergedFiles = [...manualFiles, ...files];
         setLiveDriveFilesMap((prev) => ({
           ...prev,
-          [folder.id]: files,
+          [folder.id]: mergedFiles,
         }));
         const prevJson = JSON.stringify(folder.files || []);
-        const nextJson = JSON.stringify(files);
+        const nextJson = JSON.stringify(mergedFiles);
         if (prevJson !== nextJson) {
           const updatedFolders = foldersRef.current.map((f) =>
-            f.id === folder.id ? { ...f, files } : f
+            f.id === folder.id ? { ...f, files: mergedFiles } : f
           );
           onFoldersSynced(updatedFolders, canPersistSync);
         }
@@ -319,7 +343,10 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
         foldersToSync.map(async (folder) => {
           const publicFiles = await fetchPublicDriveFolderFiles(folder.url);
           if (publicFiles !== null) {
-            updates[folder.id] = publicFiles;
+            const manualFiles = (folder.files || []).filter(
+              (f) => f.isManualLink
+            );
+            updates[folder.id] = [...manualFiles, ...publicFiles];
           }
         })
       );
@@ -357,18 +384,30 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
   }, [folders, isRestricted]);
 
   const buildFileLinks = (file: DriveFileItem, fallbackFolderUrl: string) => {
-    const viewHref = file.webViewLink || fallbackFolderUrl;
-    const idMatch = viewHref.match(/\/d\/([a-zA-Z0-9_-]{10,128})/);
-    const resolvedFileId = file.id || (idMatch ? idMatch[1] : '');
-    const downloadHref =
+    const rawCandidate = file.webViewLink || fallbackFolderUrl;
+    const viewHref = /^https?:\/\//i.test(rawCandidate)
+      ? rawCandidate
+      : /^https?:\/\//i.test(fallbackFolderUrl)
+      ? fallbackFolderUrl
+      : '#';
+    const pathMatch = viewHref.match(/\/d\/([a-zA-Z0-9_-]{10,128})/);
+    const queryMatch = viewHref.match(/[?&]id=([a-zA-Z0-9_-]{10,128})/);
+    const resolvedFileId =
+      file.id || (pathMatch ? pathMatch[1] : queryMatch ? queryMatch[1] : '');
+    const rawDownload =
       file.webContentLink ||
       (resolvedFileId && file.type !== 'Folder'
         ? viewHref.includes('docs.google.com/spreadsheets')
           ? `https://docs.google.com/spreadsheets/d/${resolvedFileId}/export?format=xlsx`
           : viewHref.includes('docs.google.com/document')
           ? `https://docs.google.com/document/d/${resolvedFileId}/export?format=pdf`
+          : viewHref.includes('docs.google.com/presentation')
+          ? `https://docs.google.com/presentation/d/${resolvedFileId}/export?format=pdf`
           : `https://drive.google.com/uc?export=download&id=${resolvedFileId}`
         : viewHref);
+    const downloadHref = /^https?:\/\//i.test(rawDownload)
+      ? rawDownload
+      : viewHref;
     return { viewHref, downloadHref };
   };
 
@@ -399,6 +438,18 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                 >
                   <FolderPlus className="w-4 h-4" />+ Tambah Folder Drive
                 </button>
+                {onOpenAddFileLinkModal && (
+                  <button
+                    type="button"
+                    id={`btn-add-${idPrefix}-file-link`}
+                    onClick={() =>
+                      onOpenAddFileLinkModal(activeInlineFolderId)
+                    }
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all"
+                  >
+                    <Link2 className="w-4 h-4" />+ Tambah Link File Drive
+                  </button>
+                )}
                 {canReset && (
                   <button
                     type="button"
@@ -910,6 +961,18 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                {canEdit && onOpenAddFileLinkModal && (
+                  <button
+                    type="button"
+                    id={`btn-inline-add-${idPrefix}-file-link`}
+                    onClick={() =>
+                      onOpenAddFileLinkModal(activeInlineFolder.id)
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm transition-colors"
+                  >
+                    <Link2 className="w-3.5 h-3.5" />+ Tambah Link File Drive
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={isLoadingDriveFiles}
@@ -1036,123 +1099,195 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/70 dark:bg-slate-900/50">
-                          {filteredInlineFolderFiles.map((file, idx) => {
-                            const { viewHref, downloadHref } = buildFileLinks(
-                              file,
-                              activeInlineFolder.url
-                            );
-                            return (
-                              <tr
-                                key={file.id || idx}
-                                className="hover:bg-sky-50/70 dark:hover:bg-slate-800/70 transition-colors"
-                              >
-                                <td className="py-3 px-4 font-semibold text-navy-900 dark:text-white flex items-center gap-2.5">
-                                  {file.type === 'Folder' ? (
-                                    <Folder className="w-4 h-4 text-sky-600 shrink-0" />
-                                  ) : (
-                                    <FileSpreadsheet className="w-4 h-4 text-sky-600 shrink-0" />
-                                  )}
-                                  <a
-                                    href={viewHref}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
-                                  >
-                                    {file.name}
-                                  </a>
-                                </td>
-                                <td className="py-3 px-3 text-xs font-semibold">
-                                  {file.type || 'Dokumen'}
-                                </td>
-                                <td className="py-3 px-3 text-xs text-slate-500">
-                                  {file.size || '-'}
-                                </td>
-                                <td className="py-3 px-3 text-xs text-slate-500">
-                                  {file.updated || '-'}
-                                </td>
-                                <td className="py-3 px-4 text-right">
-                                  <div className="inline-flex items-center justify-end gap-1.5">
+                          {filteredInlineFolderFiles.map(
+                            ({ file, originalIndex }) => {
+                              const { viewHref, downloadHref } = buildFileLinks(
+                                file,
+                                activeInlineFolder.url
+                              );
+                              return (
+                                <tr
+                                  key={file.id || originalIndex}
+                                  className="hover:bg-sky-50/70 dark:hover:bg-slate-800/70 transition-colors"
+                                >
+                                  <td className="py-3 px-4 font-semibold text-navy-900 dark:text-white flex items-center gap-2.5">
+                                    {file.type === 'Folder' ? (
+                                      <Folder className="w-4 h-4 text-sky-600 shrink-0" />
+                                    ) : (
+                                      <FileSpreadsheet className="w-4 h-4 text-sky-600 shrink-0" />
+                                    )}
                                     <a
                                       href={viewHref}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      title="Lihat di Google Drive"
-                                      className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm inline-flex items-center justify-center transition-colors"
+                                      className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
                                     >
-                                      <ExternalLink className="w-4 h-4" />
+                                      {file.name}
                                     </a>
-                                    <a
-                                      href={downloadHref}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      onClick={() =>
-                                        showToast(`Mengunduh ${file.name}...`)
-                                      }
-                                      title="Download File"
-                                      className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm inline-flex items-center justify-center transition-colors"
-                                    >
-                                      <Download className="w-4 h-4" />
-                                    </a>
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
+                                  </td>
+                                  <td className="py-3 px-3 text-xs font-semibold">
+                                    {file.type || 'Dokumen'}
+                                  </td>
+                                  <td className="py-3 px-3 text-xs text-slate-500">
+                                    {file.size || '-'}
+                                  </td>
+                                  <td className="py-3 px-3 text-xs text-slate-500">
+                                    {file.updated || '-'}
+                                  </td>
+                                  <td className="py-3 px-4 text-right">
+                                    <div className="inline-flex items-center justify-end gap-1.5">
+                                      <a
+                                        href={viewHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title="Lihat di Google Drive"
+                                        className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm inline-flex items-center justify-center transition-colors"
+                                      >
+                                        <ExternalLink className="w-4 h-4" />
+                                      </a>
+                                      <a
+                                        href={downloadHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={() =>
+                                          showToast(`Mengunduh ${file.name}...`)
+                                        }
+                                        title="Download File"
+                                        className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm inline-flex items-center justify-center transition-colors"
+                                      >
+                                        <Download className="w-4 h-4" />
+                                      </a>
+                                      {canEdit &&
+                                        onOpenEditFileLinkModal &&
+                                        onDeleteFileLink && (
+                                          <>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                onOpenEditFileLinkModal(
+                                                  activeInlineFolder.id,
+                                                  originalIndex,
+                                                  file
+                                                )
+                                              }
+                                              title="Edit Link File"
+                                              className="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 transition-colors"
+                                            >
+                                              <Edit3 className="w-4 h-4" />
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                onDeleteFileLink(
+                                                  activeInlineFolder.id,
+                                                  originalIndex,
+                                                  file
+                                                )
+                                              }
+                                              title="Hapus Link File"
+                                              className="p-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
+                                            >
+                                              <Trash2 className="w-4 h-4" />
+                                            </button>
+                                          </>
+                                        )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            }
+                          )}
                         </tbody>
                       </table>
                     </div>
 
                     <div className="md:hidden space-y-2.5">
-                      {filteredInlineFolderFiles.map((file, idx) => {
-                        const { viewHref, downloadHref } = buildFileLinks(
-                          file,
-                          activeInlineFolder.url
-                        );
-                        return (
-                          <div
-                            key={file.id || idx}
-                            className="p-3.5 rounded-xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3"
-                          >
-                            <div className="min-w-0">
-                              <a
-                                href={viewHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="block text-xs font-bold text-navy-900 dark:text-white truncate hover:text-sky-600 dark:hover:text-sky-400"
-                              >
-                                {file.name}
-                              </a>
-                              <p className="text-[11px] text-slate-500 mt-0.5">
-                                {file.type || 'Dokumen'} • {file.size || '-'} •{' '}
-                                {file.updated || '-'}
-                              </p>
+                      {filteredInlineFolderFiles.map(
+                        ({ file, originalIndex }) => {
+                          const { viewHref, downloadHref } = buildFileLinks(
+                            file,
+                            activeInlineFolder.url
+                          );
+                          return (
+                            <div
+                              key={file.id || originalIndex}
+                              className="p-3.5 rounded-xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3"
+                            >
+                              <div className="min-w-0">
+                                <a
+                                  href={viewHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="block text-xs font-bold text-navy-900 dark:text-white truncate hover:text-sky-600 dark:hover:text-sky-400"
+                                >
+                                  {file.name}
+                                </a>
+                                <p className="text-[11px] text-slate-500 mt-0.5">
+                                  {file.type || 'Dokumen'} • {file.size || '-'}{' '}
+                                  • {file.updated || '-'}
+                                </p>
+                              </div>
+                              <div className="inline-flex items-center gap-1.5 shrink-0">
+                                <a
+                                  href={viewHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Lihat di Google Drive"
+                                  className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white"
+                                >
+                                  <ExternalLink className="w-4 h-4" />
+                                </a>
+                                <a
+                                  href={downloadHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={() =>
+                                    showToast(`Mengunduh ${file.name}...`)
+                                  }
+                                  title="Download File"
+                                  className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white"
+                                >
+                                  <Download className="w-4 h-4" />
+                                </a>
+                                {canEdit &&
+                                  onOpenEditFileLinkModal &&
+                                  onDeleteFileLink && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onOpenEditFileLinkModal(
+                                            activeInlineFolder.id,
+                                            originalIndex,
+                                            file
+                                          )
+                                        }
+                                        title="Edit Link File"
+                                        className="p-2 rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300"
+                                      >
+                                        <Edit3 className="w-4 h-4" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onDeleteFileLink(
+                                            activeInlineFolder.id,
+                                            originalIndex,
+                                            file
+                                          )
+                                        }
+                                        title="Hapus Link File"
+                                        className="p-2 rounded-xl bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300"
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </>
+                                  )}
+                              </div>
                             </div>
-                            <div className="inline-flex items-center gap-1.5 shrink-0">
-                              <a
-                                href={viewHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title="Lihat di Google Drive"
-                                className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white"
-                              >
-                                <ExternalLink className="w-4 h-4" />
-                              </a>
-                              <a
-                                href={downloadHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() =>
-                                  showToast(`Mengunduh ${file.name}...`)
-                                }
-                                title="Download File"
-                                className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white"
-                              >
-                                <Download className="w-4 h-4" />
-                              </a>
-                            </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        }
+                      )}
                     </div>
                   </>
                 )}
