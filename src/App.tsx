@@ -532,6 +532,8 @@ export default function App() {
         userAgent: navigator.userAgent,
         ipMask: '192.168.1.xxx',
         deviceType: /mobile/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop',
+        ipAddress: '192.168.1.100',
+        userStatus: 'Admin',
       },
     ];
     return loadFromStorage(STORAGE_KEYS.VISITOR_LOG, fallback, true);
@@ -991,22 +993,67 @@ export default function App() {
 
   // Track visitor visit on tab change
   useEffect(() => {
-    const newLog: VisitorLogItem = {
-      id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      timestamp: new Date().toLocaleString('id-ID', {
-        dateStyle: 'medium',
-        timeStyle: 'medium',
-      }),
-      path: window.location.pathname || TAB_PATHS[currentActiveTab] || '/',
-      tabId: currentActiveTab,
-      userAgent: navigator.userAgent,
-      ipMask: '125.160.x.x',
-      deviceType: /mobile|android|iphone/i.test(navigator.userAgent)
-        ? 'Mobile'
-        : 'Desktop',
+    let isCancelled = false;
+    const userStatus: 'Admin' | 'Guru' | 'Anonim' = isAdminLoggedIn
+      ? 'Admin'
+      : isGuruLoggedIn
+      ? 'Guru'
+      : 'Anonim';
+
+    fetch('https://api.ipify.org?format=json')
+      .then((res) => res.json())
+      .then((data: { ip?: string }) => {
+        if (isCancelled) return;
+        const ipAddr = data.ip || '127.0.0.1';
+        const parts = ipAddr.split('.');
+        const masked =
+          parts.length === 4
+            ? `${parts[0]}.${parts[1]}.x.x`
+            : ipAddr;
+
+        const newLog: VisitorLogItem = {
+          id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          timestamp: new Date().toLocaleString('id-ID', {
+            dateStyle: 'medium',
+            timeStyle: 'medium',
+          }),
+          path: window.location.pathname || TAB_PATHS[currentActiveTab] || '/',
+          tabId: currentActiveTab,
+          userAgent: navigator.userAgent,
+          ipMask: masked,
+          deviceType: /mobile|android|iphone/i.test(navigator.userAgent)
+            ? 'Mobile'
+            : 'Desktop',
+          ipAddress: ipAddr,
+          userStatus,
+        };
+        setVisitorLogs((prev) => [newLog, ...prev.slice(0, 199)]);
+      })
+      .catch(() => {
+        if (isCancelled) return;
+        const newLog: VisitorLogItem = {
+          id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          timestamp: new Date().toLocaleString('id-ID', {
+            dateStyle: 'medium',
+            timeStyle: 'medium',
+          }),
+          path: window.location.pathname || TAB_PATHS[currentActiveTab] || '/',
+          tabId: currentActiveTab,
+          userAgent: navigator.userAgent,
+          ipMask: '127.0.x.x',
+          deviceType: /mobile|android|iphone/i.test(navigator.userAgent)
+            ? 'Mobile'
+            : 'Desktop',
+          ipAddress: '127.0.0.1',
+          userStatus,
+        };
+        setVisitorLogs((prev) => [newLog, ...prev.slice(0, 199)]);
+      });
+
+    return () => {
+      isCancelled = true;
     };
-    setVisitorLogs((prev) => [newLog, ...prev.slice(0, 199)]);
-  }, [currentActiveTab]);
+  }, [currentActiveTab, isAdminLoggedIn, isGuruLoggedIn]);
 
   // Persist Logo & Sync Favicon in document.head
   useEffect(() => {
@@ -4258,65 +4305,93 @@ export default function App() {
                         <thead>
                           <tr className="bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white text-xs uppercase tracking-wider">
                             <th className="py-3.5 px-4">Waktu Akses</th>
+                            <th className="py-3 px-3">Status User</th>
+                            <th className="py-3 px-3">Alamat IP</th>
                             <th className="py-3 px-3">Halaman / Tab</th>
-                            <th className="py-3 px-3">Path URL</th>
                             <th className="py-3 px-3">Perangkat</th>
                             <th className="py-3 px-4">Informasi Browser</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/70 dark:bg-slate-900/50">
-                          {visitorLogs.map((log) => (
-                            <tr
-                              key={log.id}
-                              className="hover:bg-sky-50/70 dark:hover:bg-slate-800/70 transition-colors text-xs"
-                            >
-                              <td className="py-3 px-4 font-bold text-navy-900 dark:text-white whitespace-nowrap">
-                                {log.timestamp}
-                              </td>
-                              <td className="py-3 px-3 font-semibold text-sky-700 dark:text-sky-400 whitespace-nowrap">
-                                <span className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-900/50">
-                                  {log.tabId.toUpperCase()}
-                                </span>
-                              </td>
-                              <td className="py-3 px-3 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                                {log.path}
-                              </td>
-                              <td className="py-3 px-3 font-semibold whitespace-nowrap">
-                                <span className="px-2 py-0.5 rounded-md text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                  {log.deviceType}
-                                </span>
-                              </td>
-                              <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px] truncate max-w-xs" title={log.userAgent}>
-                                {log.userAgent}
-                              </td>
-                            </tr>
-                          ))}
+                          {visitorLogs.map((log) => {
+                            const statusColor =
+                              log.userStatus === 'Admin'
+                                ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300'
+                                : log.userStatus === 'Guru'
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
+                                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+                            return (
+                              <tr
+                                key={log.id}
+                                className="hover:bg-sky-50/70 dark:hover:bg-slate-800/70 transition-colors text-xs"
+                              >
+                                <td className="py-3 px-4 font-bold text-navy-900 dark:text-white whitespace-nowrap">
+                                  {log.timestamp}
+                                </td>
+                                <td className="py-3 px-3 whitespace-nowrap">
+                                  <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${statusColor}`}>
+                                    {log.userStatus || 'Anonim'}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-3 font-mono font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                                  {log.ipAddress || log.ipMask || '127.0.0.1'}
+                                </td>
+                                <td className="py-3 px-3 font-semibold text-sky-700 dark:text-sky-400 whitespace-nowrap">
+                                  <span className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-900/50">
+                                    {log.tabId.toUpperCase()}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-3 font-semibold whitespace-nowrap">
+                                  <span className="px-2 py-0.5 rounded-md text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                    {log.deviceType}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px] truncate max-w-xs" title={log.userAgent}>
+                                  {log.userAgent}
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
 
                     <div className="md:hidden space-y-2.5">
-                      {visitorLogs.map((log) => (
-                        <div
-                          key={log.id}
-                          className="glass-subcard p-3.5 rounded-xl space-y-2 text-xs"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-navy-900 dark:text-white">
-                              {log.timestamp}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300">
-                              {log.tabId.toUpperCase()}
-                            </span>
+                      {visitorLogs.map((log) => {
+                        const statusColor =
+                          log.userStatus === 'Admin'
+                            ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300'
+                            : log.userStatus === 'Guru'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+                        return (
+                          <div
+                            key={log.id}
+                            className="glass-subcard p-3.5 rounded-xl space-y-2 text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-navy-900 dark:text-white">
+                                {log.timestamp}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${statusColor}`}>
+                                  {log.userStatus || 'Anonim'}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300">
+                                  {log.tabId.toUpperCase()}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="text-slate-700 dark:text-slate-200 font-mono text-[11px] flex items-center justify-between">
+                              <span>IP: <strong>{log.ipAddress || log.ipMask || '127.0.0.1'}</strong></span>
+                              <span>{log.deviceType}</span>
+                            </div>
+                            <div className="text-[10px] text-slate-400 font-mono truncate" title={log.userAgent}>
+                              {log.userAgent}
+                            </div>
                           </div>
-                          <div className="text-slate-600 dark:text-slate-300 font-mono text-[11px]">
-                            Path: {log.path} • Perangkat: {log.deviceType}
-                          </div>
-                          <div className="text-[10px] text-slate-400 font-mono truncate" title={log.userAgent}>
-                            {log.userAgent}
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </>
                 )}

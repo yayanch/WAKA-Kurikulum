@@ -128,6 +128,8 @@ export interface VisitorLogItem {
   userAgent: string;
   ipMask: string;
   deviceType: string;
+  ipAddress: string;
+  userStatus: 'Admin' | 'Guru' | 'Anonim';
 }
 
 export const STORAGE_KEYS = {
