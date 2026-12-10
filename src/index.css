@@ -2,7 +2,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: 'Inter', sans-serif;
+  --font-sans: var(--app-font-body, 'Inter', sans-serif);
+  --font-display: var(--app-font-heading, 'Inter', sans-serif);
   --color-navy-800: #162848;
   --color-navy-900: #0F1E36;
   --color-navy-950: #091221;
@@ -12,8 +13,18 @@
 }
 
 body {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--app-font-body, 'Inter', sans-serif);
   overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.font-heading {
+  font-family: var(--app-font-heading, var(--app-font-body, 'Inter', sans-serif));
 }
 
 .glass-card {

@@ -46,6 +46,7 @@ import {
   Link2,
   ChevronLeft,
   ChevronRight,
+  Type,
 } from 'lucide-react';
 import {
   TabId,
@@ -91,8 +92,18 @@ import {
   LogoSettingsModal,
   HeaderGradientColors,
   LinkTerkaitModal,
+  FontSettingsModal,
   resolveLinkIconComponent,
 } from './components/Modals';
+import {
+  DEFAULT_FONT_SETTINGS,
+  FontId,
+  PortalFontSettings,
+  SITE_FONT_STORAGE_KEY,
+  USER_FONT_STORAGE_KEY,
+  applyFontSettingsToDocument,
+  normalizeFontSettings,
+} from './utils/fontSettings';
 import { BeritaEditorPage } from './components/BeritaEditorPage';
 import {
   auth,
@@ -393,6 +404,37 @@ export default function App() {
     return DEFAULT_HERO_GRADIENT;
   });
 
+  const [siteFontSettings, setSiteFontSettings] = useState<PortalFontSettings>(
+    () => {
+      try {
+        const raw = localStorage.getItem(SITE_FONT_STORAGE_KEY);
+        if (raw) {
+          return normalizeFontSettings(JSON.parse(raw));
+        }
+      } catch {
+        // Ignore parse error
+      }
+      return DEFAULT_FONT_SETTINGS;
+    }
+  );
+
+  const [userFontOverride, setUserFontOverride] =
+    useState<PortalFontSettings | null>(() => {
+      try {
+        const raw = localStorage.getItem(USER_FONT_STORAGE_KEY);
+        if (raw) {
+          return normalizeFontSettings(JSON.parse(raw));
+        }
+      } catch {
+        // Ignore parse error
+      }
+      return null;
+    });
+
+  const [fontModalOpen, setFontModalOpen] = useState(false);
+
+  const effectiveFontSettings = userFontOverride ?? siteFontSettings;
+
   const [kalenderModalOpen, setKalenderModalOpen] = useState(false);
   const [kalenderEditIndex, setKalenderEditIndex] = useState<number | null>(
     null
@@ -555,6 +597,9 @@ export default function App() {
             heroGradTo?: string;
             heroGradOpacity?: number;
             heroTextMode?: HeroTextColorMode;
+            fontHeading?: FontId;
+            fontBody?: FontId;
+            fontScale?: number;
           }>('settings'),
         ]);
 
@@ -615,6 +660,15 @@ export default function App() {
                   ? s.heroTextMode
                   : 'auto',
             });
+          }
+          if (s.fontHeading || s.fontBody || typeof s.fontScale === 'number') {
+            setSiteFontSettings(
+              normalizeFontSettings({
+                headingFont: s.fontHeading,
+                bodyFont: s.fontBody,
+                fontScale: s.fontScale,
+              })
+            );
           }
         }
       } catch (err) {
@@ -869,43 +923,116 @@ export default function App() {
     };
   }, [heroBgUrl]);
 
+  // Apply & Persist Font Settings
+  useEffect(() => {
+    applyFontSettingsToDocument(effectiveFontSettings);
+  }, [effectiveFontSettings]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        SITE_FONT_STORAGE_KEY,
+        JSON.stringify(siteFontSettings)
+      );
+    } catch {
+      // Ignore storage error
+    }
+  }, [siteFontSettings]);
+
+  useEffect(() => {
+    try {
+      if (userFontOverride) {
+        localStorage.setItem(
+          USER_FONT_STORAGE_KEY,
+          JSON.stringify(userFontOverride)
+        );
+      } else {
+        localStorage.removeItem(USER_FONT_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage error
+    }
+  }, [userFontOverride]);
+
+  const saveSiteAppearanceToServer = (
+    nextLogoUrl: string,
+    nextGradient: HeaderGradientColors,
+    nextHeroBgUrl: string,
+    nextHeroGradient: HeaderGradientColors,
+    nextFontSettings: PortalFontSettings
+  ) => {
+    const normalizedFonts = normalizeFontSettings(nextFontSettings);
+    saveCurriculumModule(
+      'settings',
+      [
+        {
+          logoUrl: nextLogoUrl,
+          headerFrom: nextGradient.from,
+          headerVia: nextGradient.via,
+          headerTo: nextGradient.to,
+          heroBgUrl: nextHeroBgUrl,
+          heroGradFrom: nextHeroGradient.from,
+          heroGradVia: nextHeroGradient.via,
+          heroGradTo: nextHeroGradient.to,
+          heroGradOpacity: nextHeroGradient.opacity ?? 78,
+          heroTextMode: nextHeroGradient.textMode ?? 'auto',
+          fontHeading: normalizedFonts.headingFont,
+          fontBody: normalizedFonts.bodyFont,
+          fontScale: normalizedFonts.fontScale,
+        },
+      ],
+      'Pengaturan Tampilan, Font & Latar Belakang Admin'
+    ).catch((err) => console.warn('Gagal menyimpan pengaturan tampilan:', err));
+  };
+
   const updateAppearanceSettings = (
     newLogoUrl: string,
     newGradient: HeaderGradientColors,
     newHeroBgUrl: string,
-    newHeroGradient: HeaderGradientColors
+    newHeroGradient: HeaderGradientColors,
+    newFontSettings: PortalFontSettings
   ) => {
+    const normalizedFonts = normalizeFontSettings(newFontSettings);
     setLogoUrl(newLogoUrl);
     setHeaderGradient(newGradient);
     setHeroBgUrl(newHeroBgUrl);
     setHeroGradient(newHeroGradient);
+    setSiteFontSettings(normalizedFonts);
+    setUserFontOverride(null);
     try {
       localStorage.setItem(HERO_BG_STORAGE_KEY, newHeroBgUrl);
       localStorage.setItem(
         HERO_GRADIENT_STORAGE_KEY,
         JSON.stringify(newHeroGradient)
       );
+      localStorage.setItem(
+        SITE_FONT_STORAGE_KEY,
+        JSON.stringify(normalizedFonts)
+      );
+      localStorage.removeItem(USER_FONT_STORAGE_KEY);
     } catch {
       // Ignore storage error
     }
-    saveCurriculumModule(
-      'settings',
-      [
-        {
-          logoUrl: newLogoUrl,
-          headerFrom: newGradient.from,
-          headerVia: newGradient.via,
-          headerTo: newGradient.to,
-          heroBgUrl: newHeroBgUrl,
-          heroGradFrom: newHeroGradient.from,
-          heroGradVia: newHeroGradient.via,
-          heroGradTo: newHeroGradient.to,
-          heroGradOpacity: newHeroGradient.opacity ?? 78,
-          heroTextMode: newHeroGradient.textMode ?? 'auto',
-        },
-      ],
-      'Pengaturan Tampilan & Latar Belakang Admin'
-    ).catch((err) => console.warn('Gagal menyimpan pengaturan tampilan:', err));
+    saveSiteAppearanceToServer(
+      newLogoUrl,
+      newGradient,
+      newHeroBgUrl,
+      newHeroGradient,
+      normalizedFonts
+    );
+  };
+
+  const updateSiteFontDefault = (newFontSettings: PortalFontSettings) => {
+    const normalizedFonts = normalizeFontSettings(newFontSettings);
+    setSiteFontSettings(normalizedFonts);
+    setUserFontOverride(null);
+    saveSiteAppearanceToServer(
+      logoUrl,
+      headerGradient,
+      heroBgUrl,
+      heroGradient,
+      normalizedFonts
+    );
   };
 
   useEffect(() => {
@@ -1685,6 +1812,17 @@ export default function App() {
 
               <button
                 type="button"
+                id="btn-font-settings"
+                onClick={() => setFontModalOpen(true)}
+                title="Pengaturan Font & Ukuran Teks"
+                aria-label="Pengaturan Font & Ukuran Teks"
+                className="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white transition-all"
+              >
+                <Type className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
                 onClick={toggleTheme}
                 aria-label="Ubah Tema"
                 className="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white transition-all"
@@ -2267,353 +2405,162 @@ export default function App() {
             </aside>
           </div>
 
-          {/* Aksi Cepat Kotak Kecil (Mode Mobile) */}
-          <div className="md:hidden space-y-2.5">
-            <div className="flex items-center justify-between px-0.5">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Aksi Cepat
+          {/* Kartu Cepat Menu Utama (Beranda) */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <h3 className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">
+                Akses Cepat Kurikulum
               </h3>
-              <span className="text-[11px] font-semibold text-sky-600 dark:text-sky-400">
-                TA {globalTahunAjaran}
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                TA {globalTahunAjaran} <span aria-hidden="true">·</span> Semester{' '}
+                {globalSemester}
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-2.5">
-              <a
-                href={TAB_PATHS.kalender}
-                onClick={(e) => {
-                  e.preventDefault();
-                  switchTab('kalender');
-                }}
-                className="cursor-pointer rounded-2xl aspect-square min-h-[104px] p-2.5 bg-gradient-to-br from-[#0C4A6E] via-[#075985] to-[#0369A1] border border-sky-400/30 text-white shadow-md active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
-              >
-                <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 text-white flex items-center justify-center shrink-0">
-                  <CalendarDays className="w-5 h-5" />
-                </div>
-                <span className="text-[11px] font-bold text-white leading-tight line-clamp-2">
-                  Kalender Akademik
-                </span>
-                <span className="text-[10px] font-semibold text-sky-100 leading-none">
-                  {kalenderAkademikData.length} Agenda
-                </span>
-              </a>
 
-              <a
-                href={TAB_PATHS.jadwal}
-                onClick={(e) => {
-                  e.preventDefault();
-                  switchTab('jadwal');
-                }}
-                className="cursor-pointer rounded-2xl aspect-square min-h-[104px] p-2.5 bg-gradient-to-br from-[#312E81] via-[#3730A3] to-[#4338CA] border border-indigo-400/30 text-white shadow-md active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
-              >
-                <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 text-white flex items-center justify-center shrink-0">
-                  <Clock className="w-5 h-5" />
-                </div>
-                <span className="text-[11px] font-bold text-white leading-tight line-clamp-2">
-                  Jadwal Pelajaran
-                </span>
-                <span className="text-[10px] font-semibold text-indigo-100 leading-none">
-                  {jadwalPelajaranData.length} Jadwal
-                </span>
-              </a>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-3.5">
+              {[
+                {
+                  tab: 'kalender' as TabId,
+                  title: 'Kalender Akademik',
+                  metaId: 'badge-beranda-ta',
+                  meta: `${kalenderAkademikData.length} Agenda`,
+                  icon: CalendarDays,
+                  cardBg:
+                    'bg-gradient-to-br from-sky-100/85 via-white/70 to-cyan-100/80 dark:from-sky-900/55 dark:via-navy-900/65 dark:to-cyan-950/55 border-sky-200/90 dark:border-sky-400/25 hover:border-sky-300 dark:hover:border-sky-400/45',
+                  orbBg: 'bg-sky-400/35 dark:bg-sky-400/20',
+                  motifColor: 'text-sky-600/12 dark:text-sky-300/12',
+                  iconBox:
+                    'bg-sky-600 text-white shadow-sm shadow-sky-600/25',
+                  metaColor: 'text-sky-800/80 dark:text-sky-200/85',
+                  arrowHover:
+                    'group-hover:text-sky-600 dark:group-hover:text-sky-300',
+                },
+                {
+                  tab: 'jadwal' as TabId,
+                  title: 'Jadwal Pelajaran',
+                  meta: `${jadwalPelajaranData.length} Jadwal`,
+                  icon: Clock,
+                  cardBg:
+                    'bg-gradient-to-br from-indigo-100/85 via-white/70 to-blue-100/80 dark:from-indigo-900/55 dark:via-navy-900/65 dark:to-blue-950/55 border-indigo-200/90 dark:border-indigo-400/25 hover:border-indigo-300 dark:hover:border-indigo-400/45',
+                  orbBg: 'bg-indigo-400/35 dark:bg-indigo-400/20',
+                  motifColor: 'text-indigo-600/12 dark:text-indigo-300/12',
+                  iconBox:
+                    'bg-indigo-600 text-white shadow-sm shadow-indigo-600/25',
+                  metaColor: 'text-indigo-800/80 dark:text-indigo-200/85',
+                  arrowHover:
+                    'group-hover:text-indigo-600 dark:group-hover:text-indigo-300',
+                },
+                {
+                  tab: 'staff' as TabId,
+                  title: 'Staff Pengajar',
+                  metaId: 'badge-beranda-staff',
+                  meta: `${staffPengajarData.length} Guru Aktif`,
+                  icon: UserCog,
+                  cardBg:
+                    'bg-gradient-to-br from-amber-100/85 via-white/70 to-orange-100/80 dark:from-amber-900/45 dark:via-navy-900/65 dark:to-orange-950/45 border-amber-200/90 dark:border-amber-400/25 hover:border-amber-300 dark:hover:border-amber-400/45',
+                  orbBg: 'bg-amber-400/35 dark:bg-amber-400/20',
+                  motifColor: 'text-amber-600/12 dark:text-amber-300/12',
+                  iconBox:
+                    'bg-amber-500 text-white shadow-sm shadow-amber-500/25',
+                  metaColor: 'text-amber-900/80 dark:text-amber-200/85',
+                  arrowHover:
+                    'group-hover:text-amber-600 dark:group-hover:text-amber-300',
+                },
+                {
+                  tab: 'nilai' as TabId,
+                  title: 'Hasil Ujian',
+                  metaId: 'badge-beranda-drive',
+                  meta: `${driveFolders.length} Folder`,
+                  icon: FolderOpen,
+                  cardBg:
+                    'bg-gradient-to-br from-blue-100/85 via-white/70 to-sky-100/80 dark:from-blue-900/55 dark:via-navy-900/65 dark:to-sky-950/55 border-blue-200/90 dark:border-blue-400/25 hover:border-blue-300 dark:hover:border-blue-400/45',
+                  orbBg: 'bg-blue-500/30 dark:bg-blue-400/20',
+                  motifColor: 'text-blue-600/12 dark:text-blue-300/12',
+                  iconBox:
+                    'bg-blue-600 text-white shadow-sm shadow-blue-600/25',
+                  metaColor: 'text-blue-900/80 dark:text-blue-200/85',
+                  arrowHover:
+                    'group-hover:text-blue-600 dark:group-hover:text-blue-300',
+                },
+                {
+                  tab: 'dokumen' as TabId,
+                  title: 'Dokumen Kurikulum',
+                  metaId: 'badge-beranda-dokumen',
+                  meta: `${dokumenKurikulumData.length} Dokumen`,
+                  icon: FileText,
+                  cardBg:
+                    'bg-gradient-to-br from-emerald-100/85 via-white/70 to-teal-100/80 dark:from-emerald-900/50 dark:via-navy-900/65 dark:to-teal-950/50 border-emerald-200/90 dark:border-emerald-400/25 hover:border-emerald-300 dark:hover:border-emerald-400/45',
+                  orbBg: 'bg-emerald-400/35 dark:bg-emerald-400/20',
+                  motifColor: 'text-emerald-600/12 dark:text-emerald-300/12',
+                  iconBox:
+                    'bg-emerald-600 text-white shadow-sm shadow-emerald-600/25',
+                  metaColor: 'text-emerald-900/80 dark:text-emerald-200/85',
+                  arrowHover:
+                    'group-hover:text-emerald-600 dark:group-hover:text-emerald-300',
+                },
+                {
+                  tab: 'walikelas' as TabId,
+                  title: 'Wali Kelas',
+                  metaId: 'badge-beranda-walikelas',
+                  meta: `${waliKelasData.length} Rombel`,
+                  icon: Users,
+                  cardBg:
+                    'bg-gradient-to-br from-purple-100/85 via-white/70 to-fuchsia-100/80 dark:from-purple-900/50 dark:via-navy-900/65 dark:to-fuchsia-950/50 border-purple-200/90 dark:border-purple-400/25 hover:border-purple-300 dark:hover:border-purple-400/45',
+                  orbBg: 'bg-purple-400/35 dark:bg-purple-400/20',
+                  motifColor: 'text-purple-600/12 dark:text-purple-300/12',
+                  iconBox:
+                    'bg-purple-600 text-white shadow-sm shadow-purple-600/25',
+                  metaColor: 'text-purple-900/80 dark:text-purple-200/85',
+                  arrowHover:
+                    'group-hover:text-purple-600 dark:group-hover:text-purple-300',
+                },
+              ].map((card) => {
+                const CardIcon = card.icon;
+                return (
+                  <a
+                    key={card.tab}
+                    href={TAB_PATHS[card.tab]}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      switchTab(card.tab);
+                    }}
+                    className={`relative overflow-hidden cursor-pointer backdrop-blur-xl border rounded-2xl p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_10px_26px_rgba(2,6,23,0.38),inset_0_1px_0_rgba(255,255,255,0.1)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 flex flex-col justify-between gap-3.5 group ${card.cardBg}`}
+                  >
+                    {/* Ambient Glow & Thematic Background Motif */}
+                    <div
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute -top-7 -right-7 w-20 h-20 rounded-full blur-xl ${card.orbBg}`}
+                    />
+                    <CardIcon
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute -bottom-3 -right-3 w-16 h-16 -rotate-12 transition-transform duration-200 group-hover:scale-110 ${card.motifColor}`}
+                    />
 
-              <a
-                href={TAB_PATHS.staff}
-                onClick={(e) => {
-                  e.preventDefault();
-                  switchTab('staff');
-                }}
-                className="cursor-pointer rounded-2xl aspect-square min-h-[104px] p-2.5 bg-gradient-to-br from-[#78350F] via-[#92400E] to-[#B45309] border border-amber-400/30 text-white shadow-md active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
-              >
-                <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 text-white flex items-center justify-center shrink-0">
-                  <UserCog className="w-5 h-5" />
-                </div>
-                <span className="text-[11px] font-bold text-white leading-tight line-clamp-2">
-                  Staff Pengajar
-                </span>
-                <span className="text-[10px] font-semibold text-amber-100 leading-none">
-                  {staffPengajarData.length} Guru
-                </span>
-              </a>
-
-              <a
-                href={TAB_PATHS.nilai}
-                onClick={(e) => {
-                  e.preventDefault();
-                  switchTab('nilai');
-                }}
-                className="cursor-pointer rounded-2xl aspect-square min-h-[104px] p-2.5 bg-gradient-to-br from-[#1E40AF] to-[#2563EB] text-white shadow-md active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
-              >
-                <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 text-white flex items-center justify-center shrink-0">
-                  <FolderOpen className="w-5 h-5" />
-                </div>
-                <span className="text-[11px] font-bold text-white leading-tight line-clamp-2">
-                  Hasil Ujian
-                </span>
-                <span className="text-[10px] font-semibold text-blue-100 leading-none">
-                  {driveFolders.length} Folder
-                </span>
-              </a>
-
-              <a
-                href={TAB_PATHS.dokumen}
-                onClick={(e) => {
-                  e.preventDefault();
-                  switchTab('dokumen');
-                }}
-                className="cursor-pointer rounded-2xl aspect-square min-h-[104px] p-2.5 bg-gradient-to-br from-[#064E3B] via-[#065F46] to-[#047857] border border-emerald-400/30 text-white shadow-md active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
-              >
-                <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 text-white flex items-center justify-center shrink-0">
-                  <FileText className="w-5 h-5" />
-                </div>
-                <span className="text-[11px] font-bold text-white leading-tight line-clamp-2">
-                  Dokumen Kurikulum
-                </span>
-                <span className="text-[10px] font-semibold text-emerald-100 leading-none">
-                  {dokumenKurikulumData.length} Dokumen
-                </span>
-              </a>
-
-              <a
-                href={TAB_PATHS.walikelas}
-                onClick={(e) => {
-                  e.preventDefault();
-                  switchTab('walikelas');
-                }}
-                className="cursor-pointer rounded-2xl aspect-square min-h-[104px] p-2.5 bg-gradient-to-br from-[#4C1D95] via-[#5B21B6] to-[#6D28D9] border border-purple-400/30 text-white shadow-md active:scale-95 transition-all flex flex-col items-center justify-center text-center gap-1.5"
-              >
-                <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 text-white flex items-center justify-center shrink-0">
-                  <Users className="w-5 h-5" />
-                </div>
-                <span className="text-[11px] font-bold text-white leading-tight line-clamp-2">
-                  Wali Kelas
-                </span>
-                <span className="text-[10px] font-semibold text-purple-100 leading-none">
-                  {waliKelasData.length} Rombel
-                </span>
-              </a>
+                    <div className="relative z-10 flex items-center justify-between gap-2">
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${card.iconBox}`}
+                      >
+                        <CardIcon className="w-5 h-5" />
+                      </div>
+                      <ArrowRight
+                        className={`w-4 h-4 text-slate-500/75 dark:text-slate-400 group-hover:translate-x-0.5 transition-all duration-150 shrink-0 ${card.arrowHover}`}
+                      />
+                    </div>
+                    <div className="relative z-10 min-w-0">
+                      <h3 className="text-sm font-bold text-navy-900 dark:text-white leading-snug truncate">
+                        {card.title}
+                      </h3>
+                      <p
+                        id={card.metaId}
+                        className={`text-xs font-semibold mt-0.5 tabular-nums truncate ${card.metaColor}`}
+                      >
+                        {card.meta}
+                      </p>
+                    </div>
+                  </a>
+                );
+              })}
             </div>
-          </div>
-
-          {/* Grid Menu Utama Beranda (Mode Desktop / Tablet) */}
-          <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-            <a
-              href={TAB_PATHS.kalender}
-              onClick={(e) => {
-                e.preventDefault();
-                switchTab('kalender');
-              }}
-              className="cursor-pointer glass-card rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5"
-            >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-2xl bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-                    <CalendarDays className="w-6 h-6" />
-                  </div>
-                  <span
-                    id="badge-beranda-ta"
-                    className="px-3 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300"
-                  >
-                    TA {globalTahunAjaran}
-                  </span>
-                </div>
-                <div>
-                  <h3 className="text-lg font-extrabold text-navy-900 dark:text-white">
-                    Kalender Akademik
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
-                    Agenda kegiatan semester ganjil & genap, hari efektif
-                    belajar, jadwal STS/SAS/UKK, pembagian rapor, dan libur
-                    semester.
-                  </p>
-                </div>
-              </div>
-              <div className="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs sm:text-sm font-bold text-sky-600 dark:text-sky-400">
-                <span>Buka Kalender Akademik</span>
-                <ArrowRight className="w-4 h-4" />
-              </div>
-            </a>
-
-            <a
-              href={TAB_PATHS.jadwal}
-              onClick={(e) => {
-                e.preventDefault();
-                switchTab('jadwal');
-              }}
-              className="cursor-pointer glass-card rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5"
-            >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                    <Clock className="w-6 h-6" />
-                  </div>
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-300">
-                    Rombel Aktif
-                  </span>
-                </div>
-                <div>
-                  <h3 className="text-lg font-extrabold text-navy-900 dark:text-white">
-                    Jadwal Pelajaran
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
-                    Jadwal Kegiatan Belajar Mengajar (KBM) reguler per
-                    kelas/rombel TKJ/TJKT, TKR, TSM, dan RPL beserta ruang
-                    laboratorium.
-                  </p>
-                </div>
-              </div>
-              <div className="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400">
-                <span>Lihat Jadwal Pelajaran</span>
-                <ArrowRight className="w-4 h-4" />
-              </div>
-            </a>
-
-            <a
-              href={TAB_PATHS.staff}
-              onClick={(e) => {
-                e.preventDefault();
-                switchTab('staff');
-              }}
-              className="cursor-pointer glass-card rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5"
-            >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                    <UserCog className="w-6 h-6" />
-                  </div>
-                  <span
-                    id="badge-beranda-staff"
-                    className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300"
-                  >
-                    {staffPengajarData.length} Guru Aktif
-                  </span>
-                </div>
-                <div>
-                  <h3 className="text-lg font-extrabold text-navy-900 dark:text-white">
-                    Staff Pengajar
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
-                    Direktori pendidik dan wali kelas lengkap dengan NIP/NUPTK,
-                    kode guru, mata pelajaran yang diampu, serta pembagian
-                    rombel.
-                  </p>
-                </div>
-              </div>
-              <div className="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs sm:text-sm font-bold text-amber-700 dark:text-amber-400">
-                <span>Buka Direktori Staff Pengajar</span>
-                <ArrowRight className="w-4 h-4" />
-              </div>
-            </a>
-
-            <a
-              href={TAB_PATHS.nilai}
-              onClick={(e) => {
-                e.preventDefault();
-                switchTab('nilai');
-              }}
-              className="cursor-pointer glass-card rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5"
-            >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-2xl bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                    <FolderOpen className="w-6 h-6" />
-                  </div>
-                  <span
-                    id="badge-beranda-drive"
-                    className="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300"
-                  >
-                    {driveFolders.length} Folder Drive
-                  </span>
-                </div>
-                <div>
-                  <h3 className="text-lg font-extrabold text-navy-900 dark:text-white">
-                    Hasil Ujian
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
-                    Akses langsung folder Google Drive rekapitulasi nilai SAS,
-                    STS, UKK, dan TKA/ABM secara terstruktur per tahun ajaran
-                    dan semester.
-                  </p>
-                </div>
-              </div>
-              <div className="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs sm:text-sm font-bold text-blue-700 dark:text-blue-400">
-                <span>Buka Direktori Hasil Ujian</span>
-                <ArrowRight className="w-4 h-4" />
-              </div>
-            </a>
-
-            <a
-              href={TAB_PATHS.dokumen}
-              onClick={(e) => {
-                e.preventDefault();
-                switchTab('dokumen');
-              }}
-              className="cursor-pointer glass-card rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5"
-            >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                    <FileText className="w-6 h-6" />
-                  </div>
-                  <span
-                    id="badge-beranda-dokumen"
-                    className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300"
-                  >
-                    {dokumenKurikulumData.length} Dokumen Resmi
-                  </span>
-                </div>
-                <div>
-                  <h3 className="text-lg font-extrabold text-navy-900 dark:text-white">
-                    Dokumen Kurikulum
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
-                    Dokumen resmi Kurikulum Satuan Pendidikan (KSP), SK
-                    Pembagian Tugas Mengajar, CP/ATP, serta pedoman penilaian
-                    e-Rapor.
-                  </p>
-                </div>
-              </div>
-              <div className="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-400">
-                <span>Buka Dokumen Kurikulum</span>
-                <ArrowRight className="w-4 h-4" />
-              </div>
-            </a>
-
-            <a
-              href={TAB_PATHS.walikelas}
-              onClick={(e) => {
-                e.preventDefault();
-                switchTab('walikelas');
-              }}
-              className="cursor-pointer glass-card rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5"
-            >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-2xl bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-                    <Users className="w-6 h-6" />
-                  </div>
-                  <span
-                    id="badge-beranda-walikelas"
-                    className="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-300"
-                  >
-                    {waliKelasData.length} Rombel Binaan
-                  </span>
-                </div>
-                <div>
-                  <h3 className="text-lg font-extrabold text-navy-900 dark:text-white">
-                    Wali Kelas
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
-                    Daftar penugasan wali kelas per tingkat (Kelas X - XII),
-                    jumlah peserta didik aktif, kontak koordinasi, serta status
-                    validasi e-Rapor.
-                  </p>
-                </div>
-              </div>
-              <div className="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs sm:text-sm font-bold text-purple-700 dark:text-purple-400">
-                <span>Lihat Daftar Wali Kelas</span>
-                <ArrowRight className="w-4 h-4" />
-              </div>
-            </a>
           </div>
 
           {/* Bagian Berita & Pengumuman Terbaru (Beranda) */}
@@ -5845,11 +5792,50 @@ export default function App() {
         defaultHeroBgUrl={DEFAULT_HERO_BG_URL}
         currentHeroGradient={heroGradient}
         defaultHeroGradient={DEFAULT_HERO_GRADIENT}
+        currentFontSettings={siteFontSettings}
+        defaultFontSettings={DEFAULT_FONT_SETTINGS}
         onClose={() => setLogoModalOpen(false)}
-        onSave={(newLogoUrl, newGradient, newHeroBg, newHeroGrad) => {
-          updateAppearanceSettings(newLogoUrl, newGradient, newHeroBg, newHeroGrad);
+        onSave={(
+          newLogoUrl,
+          newGradient,
+          newHeroBg,
+          newHeroGrad,
+          newFontSettings
+        ) => {
+          updateAppearanceSettings(
+            newLogoUrl,
+            newGradient,
+            newHeroBg,
+            newHeroGrad,
+            newFontSettings
+          );
           setLogoModalOpen(false);
-          showToast('Tampilan logo, gradien, dan latar belakang hero berhasil diperbarui.');
+          showToast(
+            'Tampilan logo, gradien, hero, dan font berhasil diperbarui.'
+          );
+        }}
+      />
+
+      <FontSettingsModal
+        isOpen={fontModalOpen}
+        currentSettings={effectiveFontSettings}
+        siteDefaultSettings={siteFontSettings}
+        hasLocalOverride={userFontOverride !== null}
+        isAdminLoggedIn={isAdminLoggedIn}
+        onClose={() => setFontModalOpen(false)}
+        onApplyLocal={(nextSettings) => {
+          setUserFontOverride(normalizeFontSettings(nextSettings));
+          setFontModalOpen(false);
+          showToast('Pengaturan font diterapkan pada perangkat ini.');
+        }}
+        onSaveSiteDefault={(nextSettings) => {
+          updateSiteFontDefault(nextSettings);
+          setFontModalOpen(false);
+          showToast('Pengaturan font default situs berhasil disimpan.');
+        }}
+        onResetToSiteDefault={() => {
+          setUserFontOverride(null);
+          showToast('Pengaturan font dikembalikan ke standar situs.');
         }}
       />
 

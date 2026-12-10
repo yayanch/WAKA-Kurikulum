@@ -23,7 +23,20 @@ import {
   MessageCircle,
   Award,
   LayoutGrid,
+  Type,
+  Check,
+  Minus,
+  Plus,
 } from 'lucide-react';
+import {
+  FONT_OPTIONS,
+  FONT_PAIR_PRESETS,
+  FONT_SCALE_OPTIONS,
+  FontId,
+  PortalFontSettings,
+  getFontOption,
+  loadAllPreviewGoogleFonts,
+} from '../utils/fontSettings';
 import {
   KalenderItem,
   JadwalItem,
@@ -1778,12 +1791,15 @@ interface LogoSettingsModalProps {
   defaultHeroBgUrl: string;
   currentHeroGradient: HeaderGradientColors;
   defaultHeroGradient: HeaderGradientColors;
+  currentFontSettings: PortalFontSettings;
+  defaultFontSettings: PortalFontSettings;
   onClose: () => void;
   onSave: (
     newLogoUrl: string,
     newGradient: HeaderGradientColors,
     newHeroBgUrl: string,
-    newHeroGradient: HeaderGradientColors
+    newHeroGradient: HeaderGradientColors,
+    newFontSettings: PortalFontSettings
   ) => void;
 }
 
@@ -1797,6 +1813,8 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
   defaultHeroBgUrl,
   currentHeroGradient,
   defaultHeroGradient,
+  currentFontSettings,
+  defaultFontSettings,
   onClose,
   onSave,
 }) => {
@@ -1814,6 +1832,15 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
   );
   const [heroTextMode, setHeroTextMode] = useState<HeroTextColorMode>(
     currentHeroGradient.textMode ?? 'auto'
+  );
+  const [headingFont, setHeadingFont] = useState<FontId>(
+    currentFontSettings.headingFont
+  );
+  const [bodyFont, setBodyFont] = useState<FontId>(
+    currentFontSettings.bodyFont
+  );
+  const [fontScale, setFontScale] = useState<number>(
+    currentFontSettings.fontScale
   );
   const [heroBgAvgColor, setHeroBgAvgColor] = useState<RgbColor | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -1902,11 +1929,22 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
       setHeroGradTo(currentHeroGradient.to);
       setHeroGradOpacity(currentHeroGradient.opacity ?? 78);
       setHeroTextMode(currentHeroGradient.textMode ?? 'auto');
+      setHeadingFont(currentFontSettings.headingFont);
+      setBodyFont(currentFontSettings.bodyFont);
+      setFontScale(currentFontSettings.fontScale);
+      loadAllPreviewGoogleFonts();
       setErrorMsg(null);
       setIsProcessing(false);
       setIsProcessingHeroBg(false);
     }
-  }, [isOpen, currentLogoUrl, currentGradient, currentHeroBgUrl, currentHeroGradient]);
+  }, [
+    isOpen,
+    currentLogoUrl,
+    currentGradient,
+    currentHeroBgUrl,
+    currentHeroGradient,
+    currentFontSettings,
+  ]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -2021,6 +2059,11 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
         to: normalizeHexColor(heroGradTo, defaultHeroGradient.to),
         opacity: heroGradOpacity,
         textMode: heroTextMode,
+      },
+      {
+        headingFont,
+        bodyFont,
+        fontScale,
       }
     );
   };
@@ -2598,6 +2641,150 @@ export const LogoSettingsModal: React.FC<LogoSettingsModalProps> = ({
                 </div>
               );
             })()}
+          </div>
+
+          {/* Bagian 5: Pengaturan Tipografi & Font Portal */}
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-navy-900 dark:text-white flex items-center gap-1.5">
+                <Type className="w-4 h-4 text-sky-600" />
+                Font &amp; Ukuran Teks Standar Situs
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setHeadingFont(defaultFontSettings.headingFont);
+                  setBodyFont(defaultFontSettings.bodyFont);
+                  setFontScale(defaultFontSettings.fontScale);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset Font
+              </button>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2">
+                Preset Pasangan Font:
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {FONT_PAIR_PRESETS.map((preset) => {
+                  const active =
+                    headingFont === preset.headingFont &&
+                    bodyFont === preset.bodyFont;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setHeadingFont(preset.headingFont);
+                        setBodyFont(preset.bodyFont);
+                      }}
+                      className={`p-2.5 rounded-xl border text-left transition-all ${
+                        active
+                          ? 'border-sky-500 bg-sky-50/80 dark:bg-sky-900/30 ring-2 ring-sky-500/30'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300'
+                      }`}
+                    >
+                      <p
+                        className="text-xs font-bold text-slate-800 dark:text-white truncate"
+                        style={{
+                          fontFamily: getFontOption(preset.headingFont).cssFamily,
+                        }}
+                      >
+                        {preset.name}
+                      </p>
+                      <p
+                        className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5"
+                        style={{
+                          fontFamily: getFontOption(preset.bodyFont).cssFamily,
+                        }}
+                      >
+                        {preset.description}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                  Font Judul (Heading)
+                </label>
+                <select
+                  value={headingFont}
+                  onChange={(e) => setHeadingFont(e.target.value as FontId)}
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-sky-500 outline-none"
+                >
+                  {FONT_OPTIONS.map((font) => (
+                    <option key={`logo-h-${font.id}`} value={font.id}>
+                      {font.label} ({font.category})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                  Font Teks Utama (Body)
+                </label>
+                <select
+                  value={bodyFont}
+                  onChange={(e) => setBodyFont(e.target.value as FontId)}
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-sky-500 outline-none"
+                >
+                  {FONT_OPTIONS.map((font) => (
+                    <option key={`logo-b-${font.id}`} value={font.id}>
+                      {font.label} ({font.category})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                <span>Ukuran Teks Global</span>
+                <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 font-mono tabular-nums">
+                  {fontScale}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={90}
+                max={115}
+                step={5}
+                value={fontScale}
+                onChange={(e) => setFontScale(Number(e.target.value))}
+                className="w-full accent-sky-600 cursor-pointer"
+              />
+              <div className="flex justify-between text-[10px] text-slate-400">
+                <span>90% (Ringkas)</span>
+                <span>100% (Standar)</span>
+                <span>115% (Besar)</span>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+              <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 mb-1">
+                Pratinjau Tipografi:
+              </p>
+              <p
+                className="text-sm font-bold text-navy-900 dark:text-white"
+                style={{ fontFamily: getFontOption(headingFont).cssFamily }}
+              >
+                Portal Kurikulum SMKN 6 Garut
+              </p>
+              <p
+                className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed"
+                style={{ fontFamily: getFontOption(bodyFont).cssFamily }}
+              >
+                Informasi kalender akademik, jadwal pelajaran, serta dokumen resmi
+                tahun ajaran 2026/2027.
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
@@ -3497,6 +3684,342 @@ export const LinkTerkaitModal: React.FC<LinkTerkaitModalProps> = ({
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  );
+};
+
+interface FontSettingsModalProps {
+  isOpen: boolean;
+  currentSettings: PortalFontSettings;
+  siteDefaultSettings: PortalFontSettings;
+  hasLocalOverride: boolean;
+  isAdminLoggedIn: boolean;
+  onClose: () => void;
+  onApplyLocal: (settings: PortalFontSettings) => void;
+  onSaveSiteDefault: (settings: PortalFontSettings) => void;
+  onResetToSiteDefault: () => void;
+}
+
+export const FontSettingsModal: React.FC<FontSettingsModalProps> = ({
+  isOpen,
+  currentSettings,
+  siteDefaultSettings,
+  hasLocalOverride,
+  isAdminLoggedIn,
+  onClose,
+  onApplyLocal,
+  onSaveSiteDefault,
+  onResetToSiteDefault,
+}) => {
+  const [headingFont, setHeadingFont] = useState<FontId>(
+    currentSettings.headingFont
+  );
+  const [bodyFont, setBodyFont] = useState<FontId>(currentSettings.bodyFont);
+  const [fontScale, setFontScale] = useState<number>(currentSettings.fontScale);
+
+  useEffect(() => {
+    if (isOpen) {
+      setHeadingFont(currentSettings.headingFont);
+      setBodyFont(currentSettings.bodyFont);
+      setFontScale(currentSettings.fontScale);
+      loadAllPreviewGoogleFonts();
+    }
+  }, [isOpen, currentSettings]);
+
+  if (!isOpen) return null;
+
+  const draftSettings: PortalFontSettings = {
+    headingFont,
+    bodyFont,
+    fontScale,
+  };
+
+  const headingMeta = getFontOption(headingFont);
+  const bodyMeta = getFontOption(bodyFont);
+
+  return (
+    <div
+      id="font-settings-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-blue-200 dark:border-slate-700 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="px-5 py-4 header-custom-gradient text-white flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">
+              <Type className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold leading-tight">
+                Pengaturan Font &amp; Ukuran Teks
+              </h3>
+              <p className="text-[11px] text-blue-100">
+                Sesuaikan jenis huruf dan kenyamanan baca portal
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup Pengaturan Font"
+            className="p-1.5 rounded-lg hover:bg-white/15 text-blue-100 hover:text-white transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-5 overflow-y-auto">
+          {/* Live Preview */}
+          <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-50 to-sky-50/70 dark:from-slate-800/80 dark:to-navy-900/80 border border-slate-200 dark:border-slate-700">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                Pratinjau Langsung • Skala {fontScale}%
+              </span>
+              <span className="text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                {headingMeta.label} / {bodyMeta.label}
+              </span>
+            </div>
+            <h4
+              className="font-bold text-navy-900 dark:text-white leading-snug"
+              style={{
+                fontFamily: headingMeta.cssFamily,
+                fontSize: `${(18 * fontScale) / 100}px`,
+              }}
+            >
+              Kurikulum SMKN 6 Garut — Tahun Ajaran 2026/2027
+            </h4>
+            <p
+              className="text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed"
+              style={{
+                fontFamily: bodyMeta.cssFamily,
+                fontSize: `${(13.5 * fontScale) / 100}px`,
+              }}
+            >
+              Portal informasi akademik untuk memantau kalender pendidikan,
+              jadwal pelajaran, data wali kelas, dan arsip dokumen kurikulum
+              secara cepat.
+            </p>
+          </div>
+
+          {/* Preset Pasangan Font */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-navy-900 dark:text-white">
+                Pasangan Font Siap Pakai
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setHeadingFont(siteDefaultSettings.headingFont);
+                  setBodyFont(siteDefaultSettings.bodyFont);
+                  setFontScale(siteDefaultSettings.fontScale);
+                  if (hasLocalOverride) {
+                    onResetToSiteDefault();
+                  }
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-semibold transition-colors"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset Default
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {FONT_PAIR_PRESETS.map((preset) => {
+                const isSelected =
+                  headingFont === preset.headingFont &&
+                  bodyFont === preset.bodyFont;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      setHeadingFont(preset.headingFont);
+                      setBodyFont(preset.bodyFont);
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-all relative ${
+                      isSelected
+                        ? 'border-sky-500 bg-sky-50/90 dark:bg-sky-900/30 ring-2 ring-sky-500/25'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 hover:border-sky-300 dark:hover:border-sky-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className="text-xs font-bold text-slate-900 dark:text-white truncate"
+                        style={{
+                          fontFamily: getFontOption(preset.headingFont)
+                            .cssFamily,
+                        }}
+                      >
+                        {preset.name}
+                      </span>
+                      {isSelected && (
+                        <Check className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                      )}
+                    </div>
+                    <p
+                      className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate"
+                      style={{
+                        fontFamily: getFontOption(preset.bodyFont).cssFamily,
+                      }}
+                    >
+                      {preset.description}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Pengaturan Font Terpisah (Judul & Isi) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Font Judul (Heading)
+              </label>
+              <select
+                value={headingFont}
+                onChange={(e) => setHeadingFont(e.target.value as FontId)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none"
+                style={{ fontFamily: headingMeta.cssFamily }}
+              >
+                {FONT_OPTIONS.map((font) => (
+                  <option
+                    key={`h-${font.id}`}
+                    value={font.id}
+                    style={{ fontFamily: font.cssFamily }}
+                  >
+                    {font.label} · {font.category}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {headingMeta.tagline}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Font Teks Utama (Body)
+              </label>
+              <select
+                value={bodyFont}
+                onChange={(e) => setBodyFont(e.target.value as FontId)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none"
+                style={{ fontFamily: bodyMeta.cssFamily }}
+              >
+                {FONT_OPTIONS.map((font) => (
+                  <option
+                    key={`b-${font.id}`}
+                    value={font.id}
+                    style={{ fontFamily: font.cssFamily }}
+                  >
+                    {font.label} · {font.category}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {bodyMeta.tagline}
+              </p>
+            </div>
+          </div>
+
+          {/* Ukuran Teks Global */}
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                Ukuran Teks Portal
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setFontScale((s) => Math.max(90, s - 5))}
+                  disabled={fontScale <= 90}
+                  aria-label="Perkecil Teks"
+                  className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <span className="min-w-[3.2rem] text-center px-2 py-1 rounded-lg bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 text-xs font-bold font-mono tabular-nums">
+                  {fontScale}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFontScale((s) => Math.min(115, s + 5))}
+                  disabled={fontScale >= 115}
+                  aria-label="Perbesar Teks"
+                  className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+              {FONT_SCALE_OPTIONS.map((opt) => {
+                const active = fontScale === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setFontScale(opt.value)}
+                    className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all whitespace-nowrap ${
+                      active
+                        ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-sky-400'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {!isAdminLoggedIn && hasLocalOverride && (
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Sedang menggunakan preferensi font pribadi pada perangkat ini.
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Batal
+            </button>
+            {isAdminLoggedIn ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onApplyLocal(draftSettings)}
+                  className="px-4 py-2 rounded-xl border border-sky-500 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-900/30 text-xs font-bold transition-colors"
+                >
+                  Terapkan Lokal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSaveSiteDefault(draftSettings)}
+                  className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
+                >
+                  Simpan Default Situs
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onApplyLocal(draftSettings)}
+                className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
+              >
+                Terapkan Pengaturan Font
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
