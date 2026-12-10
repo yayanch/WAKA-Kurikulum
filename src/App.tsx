@@ -2608,14 +2608,10 @@ export default function App() {
                     }}
                     className={`relative overflow-hidden cursor-pointer backdrop-blur-xl border rounded-2xl p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_10px_26px_rgba(2,6,23,0.38),inset_0_1px_0_rgba(255,255,255,0.1)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 flex flex-col justify-between gap-3.5 group ${card.cardBg}`}
                   >
-                    {/* Ambient Glow & Thematic Background Motif */}
+                    {/* Ambient Glow */}
                     <div
                       aria-hidden="true"
                       className={`pointer-events-none absolute -top-7 -right-7 w-20 h-20 rounded-full blur-xl ${card.orbBg}`}
-                    />
-                    <CardIcon
-                      aria-hidden="true"
-                      className={`pointer-events-none absolute -bottom-3 -right-3 w-16 h-16 -rotate-12 transition-transform duration-200 group-hover:scale-110 ${card.motifColor}`}
                     />
 
                     <div className="relative z-10 flex items-center justify-between gap-2">
