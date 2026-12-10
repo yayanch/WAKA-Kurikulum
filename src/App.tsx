@@ -1799,7 +1799,7 @@ export default function App() {
 
             {/* Right Controls: Online Visitors, Admin Login & Theme Toggle */}
             <div className="flex items-center gap-2 shrink-0">
-              <div className="hidden xs:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 border border-white/25 text-xs font-bold text-white shadow-sm">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-white/15 border border-white/25 text-xs font-bold text-white shadow-sm">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                 <span>{onlineCount} online</span>
               </div>
