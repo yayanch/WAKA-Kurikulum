@@ -1822,39 +1822,76 @@ export default function App() {
             </div>
           </div>
 
-          {/* Bar Navigasi Sticky (Selalu tampil di selain Beranda, dan muncul saat scroll di Beranda) */}
-          <nav
-            id="desktop-nav"
-            className={`items-center gap-1.5 transition-all duration-300 ${
-              showDesktopNav
-                ? 'flex overflow-x-auto max-h-20 opacity-100 pb-3 pt-1'
-                : 'hidden overflow-hidden max-h-0 opacity-0 pointer-events-none py-0'
-            }`}
-          >
-            {visibleNavItems.map((item) => {
-              const Icon = item.icon;
-              const isTarget = currentActiveTab === item.id;
-              return (
-                <a
-                  key={item.id}
-                  href={TAB_PATHS[item.id]}
-                  data-tab={item.id}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    switchTab(item.id);
-                  }}
-                  className={`nav-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs whitespace-nowrap shrink-0 transition-all ${
-                    isTarget
-                      ? 'nav-active text-white font-semibold'
-                      : 'text-blue-100 font-medium hover:bg-white/15 hover:text-white'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {item.label}
-                </a>
-              );
-            })}
-          </nav>
+          {/* Bar Navigasi Sticky dengan Tombol Slider Kiri/Kanan */}
+          <div className="relative group/nav">
+            {/* Tombol Geser Kiri */}
+            <button
+              type="button"
+              id="nav-scroll-left"
+              onClick={() => {
+                const container = document.getElementById('desktop-nav-container');
+                if (container) {
+                  container.scrollBy({ left: -220, behavior: 'smooth' });
+                }
+              }}
+              title="Geser Kiri"
+              aria-label="Geser Navigasi ke Kiri"
+              className="absolute left-0 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white shadow-md border border-white/20 flex items-center justify-center opacity-0 group-hover/nav:opacity-100 transition-opacity"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+
+            <nav
+              id="desktop-nav-container"
+              className={`items-center gap-1.5 transition-all duration-300 overflow-x-auto scrollbar-none no-scrollbar relative ${
+                showDesktopNav
+                  ? 'flex max-h-20 opacity-100 pb-3 pt-1 px-1'
+                  : 'hidden overflow-hidden max-h-0 opacity-0 pointer-events-none py-0'
+              }`}
+              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+            >
+              {visibleNavItems.map((item) => {
+                const Icon = item.icon;
+                const isTarget = currentActiveTab === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={TAB_PATHS[item.id]}
+                    data-tab={item.id}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      switchTab(item.id);
+                    }}
+                    className={`nav-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs whitespace-nowrap shrink-0 transition-all ${
+                      isTarget
+                        ? 'nav-active text-white font-semibold'
+                        : 'text-blue-100 font-medium hover:bg-white/15 hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {item.label}
+                  </a>
+                );
+              })}
+            </nav>
+
+            {/* Tombol Geser Kanan */}
+            <button
+              type="button"
+              id="nav-scroll-right"
+              onClick={() => {
+                const container = document.getElementById('desktop-nav-container');
+                if (container) {
+                  container.scrollBy({ left: 220, behavior: 'smooth' });
+                }
+              }}
+              title="Geser Kanan"
+              aria-label="Geser Navigasi ke Kanan"
+              className="absolute right-0 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white shadow-md border border-white/20 flex items-center justify-center opacity-0 group-hover/nav:opacity-100 transition-opacity"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
 
           {/* Bar Navigasi Mobile (Aksi Cepat Kotak Kecil) */}
           <nav
