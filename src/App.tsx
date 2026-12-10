@@ -47,6 +47,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Type,
+  Lock,
 } from 'lucide-react';
 import {
   TabId,
@@ -107,6 +108,9 @@ import {
 import { BeritaEditorPage } from './components/BeritaEditorPage';
 import {
   auth,
+  AuthSessionUser,
+  fetchCurrentAuthSession,
+  logoutAuthSession,
   onAuthStateChanged,
   fetchCurriculumModule,
   saveCurriculumModule,
@@ -254,9 +258,15 @@ export default function App() {
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isDark, setIsDark] = useState<boolean>(false);
-  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(() => {
-    return localStorage.getItem(STORAGE_KEYS.ADMIN) === 'true';
-  });
+  const [authUser, setAuthUser] = useState<AuthSessionUser | null>(null);
+  const isAdminLoggedIn = authUser?.role === 'admin';
+  const isGuruLoggedIn = authUser?.role === 'guru';
+  const canManageHasilUjian = isAdminLoggedIn || isGuruLoggedIn;
+  const canManageDokumen = isAdminLoggedIn || isGuruLoggedIn;
+  const canManageBerita = isAdminLoggedIn || isGuruLoggedIn;
+  const editSourceLabel = isGuruLoggedIn
+    ? `Edit Manual Guru (${authUser?.username || 'sas_guru'})`
+    : 'Edit Manual Admin Kurikulum';
   const [showDesktopNav, setShowDesktopNav] = useState<boolean>(
     () => resolveTabFromUrl() !== 'beranda'
   );
@@ -306,9 +316,7 @@ export default function App() {
       DEFAULT_SOURCE_LABEL
   );
 
-  const [driveFolders, setDriveFolders] = useState<DriveFolderItem[]>(() =>
-    loadFromStorage(STORAGE_KEYS.DRIVE, defaultDriveFolders)
-  );
+  const [driveFolders, setDriveFolders] = useState<DriveFolderItem[]>([]);
 
   const [beritaData, setBeritaData] = useState<BeritaItem[]>(() =>
     loadFromStorage(STORAGE_KEYS.BERITA, defaultBeritaData, true)
@@ -547,13 +555,35 @@ export default function App() {
     }
   }, [isDark]);
 
+  // Hydrate server-signed auth session (Admin / Guru) on mount
+  useEffect(() => {
+    let isMounted = true;
+    try {
+      localStorage.removeItem(STORAGE_KEYS.ADMIN);
+      localStorage.removeItem(STORAGE_KEYS.DRIVE);
+    } catch {
+      // Ignore storage errors
+    }
+    fetchCurrentAuthSession().then((sessionUser) => {
+      if (isMounted && sessionUser) {
+        setAuthUser(sessionUser);
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // Listen to Firebase Auth state changes
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
         if (user.email === 'ya2n.cahyana@gmail.com') {
-          setIsAdminLoggedIn(true);
-          localStorage.setItem(STORAGE_KEYS.ADMIN, 'true');
+          setAuthUser({
+            username: user.email,
+            role: 'admin',
+            displayName: 'Admin Kurikulum',
+          });
         }
       } else {
         setDriveAccessToken(null);
@@ -573,7 +603,6 @@ export default function App() {
           staffDoc,
           dokumenDoc,
           walikelasDoc,
-          driveDoc,
           beritaDoc,
           linksDoc,
           settingsDoc,
@@ -583,7 +612,6 @@ export default function App() {
           fetchCurriculumModule<StaffItem>('staff'),
           fetchCurriculumModule<DokumenItem>('dokumen'),
           fetchCurriculumModule<WaliKelasItem>('walikelas'),
-          fetchCurriculumModule<DriveFolderItem>('drive'),
           fetchCurriculumModule<BeritaItem>('berita'),
           fetchCurriculumModule<LinkTerkaitItem>('links'),
           fetchCurriculumModule<{
@@ -623,9 +651,6 @@ export default function App() {
         if (walikelasDoc) {
           setWaliKelasData(walikelasDoc.items);
           setWaliKelasSourceLabel(walikelasDoc.sourceLabel);
-        }
-        if (driveDoc) {
-          setDriveFolders(driveDoc.items);
         }
         if (beritaDoc) {
           setBeritaData(beritaDoc.items);
@@ -826,13 +851,44 @@ export default function App() {
     }
   }, [waliKelasData, waliKelasSourceLabel]);
 
+  // Load Hasil Ujian (Drive folders) strictly for authenticated Guru / Admin sessions
   useEffect(() => {
+    let isMounted = true;
     try {
-      localStorage.setItem(STORAGE_KEYS.DRIVE, JSON.stringify(driveFolders));
-    } catch (err) {
-      console.warn('Gagal menyimpan data folder Drive ke localStorage:', err);
+      localStorage.removeItem(STORAGE_KEYS.DRIVE);
+    } catch {
+      // Ignore storage errors
     }
-  }, [driveFolders]);
+
+    if (!canManageHasilUjian) {
+      setDriveFolders([]);
+      setLiveDriveFilesMap({});
+      setActiveInlineFolderId(null);
+      setDriveFetchError(null);
+      syncedDriveUrlsRef.current.clear();
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    fetchCurriculumModule<DriveFolderItem>('drive')
+      .then((driveDoc) => {
+        if (!isMounted) return;
+        if (driveDoc) {
+          setDriveFolders(driveDoc.items);
+        } else {
+          setDriveFolders(JSON.parse(JSON.stringify(defaultDriveFolders)));
+        }
+      })
+      .catch(() => {
+        if (!isMounted) return;
+        setDriveFolders(JSON.parse(JSON.stringify(defaultDriveFolders)));
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [canManageHasilUjian, authUser?.username]);
 
   useEffect(() => {
     try {
@@ -1062,6 +1118,9 @@ export default function App() {
     if (tabId === 'nilai') {
       setActiveInlineFolderId(null);
       setInlineFileSearch('');
+      if (!canManageHasilUjian) {
+        setAdminLoginModalOpen(true);
+      }
     }
     if (tabId === 'berita') {
       setActiveBeritaId(null);
@@ -1432,6 +1491,7 @@ export default function App() {
     folder: DriveFolderItem,
     token: string | null
   ) => {
+    if (!canManageHasilUjian) return;
     const folderId = extractDriveFolderId(folder.url);
     if (!folderId || folderId.startsWith('1SMKN6Garut_')) {
       setDriveFetchError(null);
@@ -1467,7 +1527,7 @@ export default function App() {
           const updatedFolders = driveFolders.map((f) =>
             f.id === folder.id ? { ...f, files } : f
           );
-          if (isAdminLoggedIn && auth.currentUser) {
+          if (canManageHasilUjian && (auth.currentUser || authUser)) {
             updateDriveData(updatedFolders, 'Sinkronisasi Google Drive');
           } else {
             setDriveFolders(updatedFolders);
@@ -1475,7 +1535,7 @@ export default function App() {
         }
       }
     } catch (err) {
-      if (isAdminLoggedIn) {
+      if (canManageHasilUjian) {
         setDriveFetchError(
           err instanceof Error
             ? err.message
@@ -1496,8 +1556,9 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeInlineFolder?.id, driveAccessToken]);
 
-  // Background public sync for Google Drive folders so file-name search works across all folders
+  // Background public sync for Google Drive folders so file-name search works across all folders (Guru & Admin only)
   useEffect(() => {
+    if (!canManageHasilUjian) return;
     let cancelled = false;
     const foldersToSync = driveFolders.filter((folder) => {
       const fid = extractDriveFolderId(folder.url);
@@ -1563,7 +1624,7 @@ export default function App() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [driveFolders]);
+  }, [driveFolders, canManageHasilUjian]);
 
   const pendingDeleteFolder =
     pendingDeleteId !== null
@@ -1761,13 +1822,13 @@ export default function App() {
 
             {/* Right Controls: Admin Login & Theme Toggle */}
             <div className="flex items-center gap-2 shrink-0">
-              {!isAdminLoggedIn ? (
+              {!authUser ? (
                 <button
                   type="button"
                   id="btn-admin-login"
                   onClick={() => setAdminLoginModalOpen(true)}
-                  title="Login Admin"
-                  aria-label="Login Admin"
+                  title="Login"
+                  aria-label="Login"
                   className="inline-flex items-center justify-center gap-1.5 p-2.5 sm:px-3.5 sm:py-2 rounded-xl bg-white/95 hover:bg-white text-blue-800 text-xs sm:text-sm font-bold shadow-sm transition-all"
                 >
                   <LogIn className="w-4 h-4 text-blue-700" />
@@ -1778,29 +1839,56 @@ export default function App() {
                   id="admin-active-controls"
                   className="flex items-center gap-2"
                 >
-                  <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 text-xs font-bold">
-                    <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
-                    Admin Aktif
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setLogoModalOpen(true)}
-                    title="Pengaturan Logo, Gradien Header & Background Hero"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/95 hover:bg-white text-blue-800 text-xs font-bold shadow-sm transition-all"
+                  <span
+                    className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                      isGuruLoggedIn
+                        ? 'bg-sky-400/25 border-sky-200/40 text-sky-50'
+                        : 'bg-emerald-500/20 border-emerald-300/40 text-emerald-100'
+                    }`}
                   >
-                    <Palette className="w-3.5 h-3.5 text-blue-700" />
-                    <span className="hidden sm:inline">Logo &amp; Hero</span>
-                  </button>
+                    <span
+                      className={`w-2 h-2 rounded-full animate-pulse ${
+                        isGuruLoggedIn ? 'bg-sky-200' : 'bg-emerald-300'
+                      }`}
+                    ></span>
+                    {isGuruLoggedIn
+                      ? `Guru · ${authUser.username}`
+                      : 'Admin Aktif'}
+                  </span>
+                  {isAdminLoggedIn && (
+                    <button
+                      type="button"
+                      onClick={() => setLogoModalOpen(true)}
+                      title="Pengaturan Logo, Gradien Header & Background Hero"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/95 hover:bg-white text-blue-800 text-xs font-bold shadow-sm transition-all"
+                    >
+                      <Palette className="w-3.5 h-3.5 text-blue-700" />
+                      <span className="hidden sm:inline">Logo &amp; Hero</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={async () => {
+                      const wasGuru = isGuruLoggedIn;
+                      const currentUsername = authUser?.username;
+                      await logoutAuthSession();
                       if (auth.currentUser) {
                         await signOutWithTokenClear();
                       }
                       setDriveAccessToken(null);
-                      setIsAdminLoggedIn(false);
-                      localStorage.removeItem(STORAGE_KEYS.ADMIN);
-                      showToast('Anda telah keluar dari mode Admin.');
+                      setAuthUser(null);
+                      setIsEditingBerita(false);
+                      setDriveFolders([]);
+                      setLiveDriveFilesMap({});
+                      setActiveInlineFolderId(null);
+                      if (currentActiveTab === 'nilai') {
+                        switchTab('beranda');
+                      }
+                      showToast(
+                        wasGuru
+                          ? `Anda telah keluar dari akun Guru (${currentUsername || 'guru'}).`
+                          : 'Anda telah keluar dari mode Admin.'
+                      );
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shadow-sm transition-all"
                   >
@@ -2064,34 +2152,38 @@ export default function App() {
                         </span>
                       )}
 
-                      {isAdminLoggedIn && (
+                      {(canManageBerita || isAdminLoggedIn) && (
                         <div className="no-print flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => openBeritaEditor(null)}
-                            title="Tambah Berita Baru"
-                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl backdrop-blur-md text-[11px] font-bold shadow-sm transition-all ${
-                              isHeroLight
-                                ? 'bg-slate-900/10 hover:bg-slate-900/20 text-slate-900'
-                                : 'bg-white/15 hover:bg-white/25 text-white'
-                            }`}
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Berita</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setLogoModalOpen(true)}
-                            title="Edit Background & Gradien Hero"
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl backdrop-blur-md text-[11px] font-bold shadow-sm transition-all ${
-                              isHeroLight
-                                ? 'bg-slate-900/10 hover:bg-slate-900/20 text-slate-900'
-                                : 'bg-white/15 hover:bg-white/25 text-white'
-                            }`}
-                          >
-                            <Palette className="w-3.5 h-3.5" />
-                            <span>Atur Hero</span>
-                          </button>
+                          {canManageBerita && (
+                            <button
+                              type="button"
+                              onClick={() => openBeritaEditor(null)}
+                              title="Tambah Berita Baru"
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl backdrop-blur-md text-[11px] font-bold shadow-sm transition-all ${
+                                isHeroLight
+                                  ? 'bg-slate-900/10 hover:bg-slate-900/20 text-slate-900'
+                                  : 'bg-white/15 hover:bg-white/25 text-white'
+                              }`}
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Berita</span>
+                            </button>
+                          )}
+                          {isAdminLoggedIn && (
+                            <button
+                              type="button"
+                              onClick={() => setLogoModalOpen(true)}
+                              title="Edit Background & Gradien Hero"
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl backdrop-blur-md text-[11px] font-bold shadow-sm transition-all ${
+                                isHeroLight
+                                  ? 'bg-slate-900/10 hover:bg-slate-900/20 text-slate-900'
+                                  : 'bg-white/15 hover:bg-white/25 text-white'
+                              }`}
+                            >
+                              <Palette className="w-3.5 h-3.5" />
+                              <span>Atur Hero</span>
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -2470,7 +2562,9 @@ export default function App() {
                   tab: 'nilai' as TabId,
                   title: 'Hasil Ujian',
                   metaId: 'badge-beranda-drive',
-                  meta: `${driveFolders.length} Folder`,
+                  meta: canManageHasilUjian
+                    ? `${driveFolders.length} Folder`
+                    : 'Arsip Ujian',
                   icon: FolderOpen,
                   cardBg:
                     'bg-gradient-to-br from-blue-100/85 via-white/70 to-sky-100/80 dark:from-blue-900/55 dark:via-navy-900/65 dark:to-sky-950/55 border-blue-200/90 dark:border-blue-400/25 hover:border-blue-300 dark:hover:border-blue-400/45',
@@ -2581,7 +2675,7 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-2">
-                {isAdminLoggedIn && (
+                {canManageBerita && (
                   <button
                     type="button"
                     onClick={() => openBeritaEditor(null)}
@@ -3490,8 +3584,8 @@ export default function App() {
               </div>
             </div>
 
-            {/* Baris Kontrol Admin Dokumen Kurikulum (Tambah & Hapus) */}
-            {isAdminLoggedIn && (
+            {/* Baris Kontrol Admin / Guru Dokumen Kurikulum (Tambah & Hapus) */}
+            {canManageDokumen && (
               <div
                 id="admin-dokumen-controls"
                 className="flex mt-4 p-4 rounded-2xl bg-emerald-50/90 dark:bg-slate-900/80 border border-emerald-200 dark:border-emerald-800/60 flex-col lg:flex-row lg:items-center justify-between gap-3"
@@ -3502,7 +3596,8 @@ export default function App() {
                   </div>
                   <div>
                     <p className="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">
-                      Pengelolaan Dokumen Kurikulum (Mode Admin)
+                      Pengelolaan Dokumen Kurikulum (
+                      {isGuruLoggedIn ? 'Mode Guru' : 'Mode Admin'})
                     </p>
                     <p className="text-[11px] text-slate-600 dark:text-slate-300">
                       Tambahkan dokumen kurikulum baru, perbarui informasi, atau
@@ -3521,22 +3616,24 @@ export default function App() {
                   >
                     <Plus className="w-3.5 h-3.5" />+ Tambah Dokumen
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateDokumenData(
-                        JSON.parse(JSON.stringify(defaultDokumenKurikulumData)),
-                        DEFAULT_SOURCE_LABEL
-                      );
-                      showToast(
-                        'Daftar dokumen kurikulum dikembalikan ke data awal.'
-                      );
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Reset
-                  </button>
+                  {isAdminLoggedIn && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateDokumenData(
+                          JSON.parse(JSON.stringify(defaultDokumenKurikulumData)),
+                          DEFAULT_SOURCE_LABEL
+                        );
+                        showToast(
+                          'Daftar dokumen kurikulum dikembalikan ke data awal.'
+                        );
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Reset
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -3550,7 +3647,7 @@ export default function App() {
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     Pilih kategori lain atau tambahkan dokumen kurikulum baru
-                    melalui mode Admin.
+                    melalui mode Admin atau Guru.
                   </p>
                 </div>
               ) : (
@@ -3641,7 +3738,7 @@ export default function App() {
                                     <Download className="w-4 h-4" />
                                   </button>
                                 )}
-                                {isAdminLoggedIn && (
+                                {canManageDokumen && (
                                   <>
                                     <button
                                       type="button"
@@ -3663,7 +3760,7 @@ export default function App() {
                                           );
                                         updateDokumenData(
                                           next,
-                                          'Edit Manual Admin Kurikulum'
+                                          editSourceLabel
                                         );
                                         showToast(
                                           'Dokumen kurikulum berhasil dihapus.'
@@ -3748,7 +3845,7 @@ export default function App() {
                                 <Download className="w-4 h-4" />
                               </button>
                             )}
-                            {isAdminLoggedIn && (
+                            {canManageDokumen && (
                               <>
                                 <button
                                   type="button"
@@ -3769,7 +3866,7 @@ export default function App() {
                                     );
                                     updateDokumenData(
                                       next,
-                                      'Edit Manual Admin Kurikulum'
+                                      editSourceLabel
                                     );
                                     showToast(
                                       'Dokumen kurikulum berhasil dihapus.'
@@ -4045,8 +4142,8 @@ export default function App() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                {/* Tombol Aksi Khusus Admin */}
-                {isAdminLoggedIn && (
+                {/* Tombol Aksi Admin & Guru */}
+                {canManageHasilUjian && (
                   <div
                     id="admin-drive-actions"
                     className="flex flex-wrap items-center gap-2"
@@ -4061,29 +4158,74 @@ export default function App() {
                     >
                       <FolderPlus className="w-4 h-4" />+ Tambah Folder Drive
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        updateDriveData(
-                          JSON.parse(JSON.stringify(defaultDriveFolders)),
-                          DEFAULT_SOURCE_LABEL
-                        );
-                        setActiveInlineFolderId(null);
-                        showToast(
-                          'Daftar folder Google Drive dikembalikan ke data awal.'
-                        );
-                      }}
-                      className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                      Reset
-                    </button>
+                    {isAdminLoggedIn && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateDriveData(
+                            JSON.parse(JSON.stringify(defaultDriveFolders)),
+                            DEFAULT_SOURCE_LABEL
+                          );
+                          setActiveInlineFolderId(null);
+                          showToast(
+                            'Daftar folder Google Drive dikembalikan ke data awal.'
+                          );
+                        }}
+                        className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        Reset
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
             </div>
 
-            {activeInlineFolder === null ? (
+            {!canManageHasilUjian ? (
+              <div
+                id="nilai-restricted-gate"
+                className="py-12 px-5 text-center rounded-2xl border border-sky-200/80 dark:border-sky-800/60 bg-sky-50/60 dark:bg-slate-900/50 space-y-4 mt-5"
+              >
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-sky-600 text-white flex items-center justify-center shadow-md shadow-sky-600/20">
+                  <Lock className="w-7 h-7" />
+                </div>
+                <div className="max-w-md mx-auto space-y-1.5">
+                  <h3 className="text-base sm:text-lg font-extrabold text-navy-900 dark:text-white">
+                    Akses Hasil Ujian Terbatas
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Halaman dan folder Hasil Ujian hanya dapat dilihat oleh akun{' '}
+                    <span className="font-bold text-navy-900 dark:text-white">
+                      Guru
+                    </span>{' '}
+                    atau{' '}
+                    <span className="font-bold text-navy-900 dark:text-white">
+                      Admin
+                    </span>
+                    . Silakan login terlebih dahulu untuk melanjutkan.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setAdminLoginModalOpen(true)}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors"
+                  >
+                    <LogIn className="w-4 h-4" />
+                    Login
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchTab('beranda')}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                    Kembali ke Beranda
+                  </button>
+                </div>
+              </div>
+            ) : activeInlineFolder === null ? (
               <>
                 {/* Baris Filter Pencarian & Kategori Ujian */}
                 <div
@@ -4376,7 +4518,7 @@ export default function App() {
                               <th className="py-3.5 px-3 text-center">
                                 Isi File
                               </th>
-                              {isAdminLoggedIn && (
+                              {canManageHasilUjian && (
                                 <th className="py-3.5 px-4 text-right">Aksi</th>
                               )}
                             </tr>
@@ -4425,7 +4567,7 @@ export default function App() {
                                       {fileCount} File
                                     </span>
                                   </td>
-                                  {isAdminLoggedIn && (
+                                  {canManageHasilUjian && (
                                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
                                       <div className="inline-flex items-center justify-end gap-1.5">
                                         <button
@@ -4503,7 +4645,7 @@ export default function App() {
                                 <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                                   {fileCount} File Tersedia
                                 </span>
-                                {isAdminLoggedIn && (
+                                {canManageHasilUjian && (
                                   <div className="inline-flex items-center gap-1.5">
                                     <button
                                       type="button"
@@ -4582,7 +4724,7 @@ export default function App() {
                   </div>
                 </div>
 
-                {driveFetchError && isAdminLoggedIn && (
+                {driveFetchError && canManageHasilUjian && (
                   <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-200">
                     <div className="flex items-start gap-2.5">
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
@@ -4846,7 +4988,7 @@ export default function App() {
             currentActiveTab === 'berita' ? '' : 'hidden'
           }`}
         >
-          {isEditingBerita ? (
+          {isEditingBerita && canManageBerita ? (
             <BeritaEditorPage
               initialData={
                 beritaEditId !== null
@@ -4868,7 +5010,7 @@ export default function App() {
                         b.id === beritaEditId ? savedItem : b
                       )
                     : [savedItem, ...beritaData];
-                updateBeritaData(next, 'Edit Manual Admin Kurikulum');
+                updateBeritaData(next, editSourceLabel);
                 setIsEditingBerita(false);
                 openBeritaArticle(savedItem.id);
                 showToast(
@@ -4881,7 +5023,7 @@ export default function App() {
                 beritaEditId !== null
                   ? (id) => {
                       const next = beritaData.filter((b) => b.id !== id);
-                      updateBeritaData(next, 'Edit Manual Admin Kurikulum');
+                      updateBeritaData(next, editSourceLabel);
                       setIsEditingBerita(false);
                       openBeritaArticle(null);
                       showToast('Artikel / berita berhasil dihapus.');
@@ -4911,7 +5053,7 @@ export default function App() {
                   </button>
                 </div>
 
-                {isAdminLoggedIn && (
+                {canManageBerita && (
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -4927,7 +5069,7 @@ export default function App() {
                         const next = beritaData.filter(
                           (b) => b.id !== activeBeritaArticle.id
                         );
-                        updateBeritaData(next, 'Edit Manual Admin Kurikulum');
+                        updateBeritaData(next, editSourceLabel);
                         openBeritaArticle(null);
                         showToast('Artikel / berita berhasil dihapus.');
                       }}
@@ -5110,7 +5252,7 @@ export default function App() {
                 </div>
               </div>
 
-              {isAdminLoggedIn && (
+              {canManageBerita && (
                 <div
                   id="admin-berita-controls"
                   className="flex p-4 rounded-2xl bg-sky-50/90 dark:bg-slate-900/80 border border-sky-200 dark:border-sky-800/60 flex-col lg:flex-row lg:items-center justify-between gap-3"
@@ -5121,7 +5263,8 @@ export default function App() {
                     </div>
                     <div>
                       <p className="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">
-                        Manajemen Artikel &amp; Berita (Mode Admin)
+                        Manajemen Artikel &amp; Berita (
+                        {isGuruLoggedIn ? 'Mode Guru' : 'Mode Admin'})
                       </p>
                       <p className="text-[11px] text-slate-600 dark:text-slate-300">
                         Kelola artikel, unggah gambar kegiatan dari perangkat
@@ -5165,21 +5308,23 @@ export default function App() {
                       <Plus className="w-3.5 h-3.5" />
                       Tambah Artikel
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        updateBeritaData(
-                          JSON.parse(JSON.stringify(defaultBeritaData)),
-                          DEFAULT_SOURCE_LABEL
-                        );
-                        setActiveBeritaId(null);
-                        showToast('Daftar berita dikembalikan ke data awal.');
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      Reset
-                    </button>
+                    {isAdminLoggedIn && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateBeritaData(
+                            JSON.parse(JSON.stringify(defaultBeritaData)),
+                            DEFAULT_SOURCE_LABEL
+                          );
+                          setActiveBeritaId(null);
+                          showToast('Daftar berita dikembalikan ke data awal.');
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Reset
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -5206,7 +5351,7 @@ export default function App() {
                     </button>
                   )}
                 </div>
-              ) : isAdminLoggedIn && adminBeritaViewMode === 'table' ? (
+              ) : canManageBerita && adminBeritaViewMode === 'table' ? (
                 <>
                   {/* Tabel Manajemen Artikel Desktop */}
                   <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
@@ -5296,7 +5441,7 @@ export default function App() {
                                     );
                                     updateBeritaData(
                                       next,
-                                      'Edit Manual Admin Kurikulum'
+                                      editSourceLabel
                                     );
                                     if (activeBeritaId === item.id) {
                                       openBeritaArticle(null);
@@ -5380,7 +5525,7 @@ export default function App() {
                               );
                               updateBeritaData(
                                 next,
-                                'Edit Manual Admin Kurikulum'
+                                editSourceLabel
                               );
                               showToast('Berita berhasil dihapus.');
                             }}
@@ -5442,7 +5587,7 @@ export default function App() {
                           <span className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 dark:text-sky-400">
                             Baca <ArrowRight className="w-3.5 h-3.5" />
                           </span>
-                          {isAdminLoggedIn && (
+                          {canManageBerita && (
                             <>
                               <button
                                 type="button"
@@ -5464,7 +5609,7 @@ export default function App() {
                                   );
                                   updateBeritaData(
                                     next,
-                                    'Edit Manual Admin Kurikulum'
+                                    editSourceLabel
                                   );
                                   showToast('Berita berhasil dihapus.');
                                 }}
@@ -5500,17 +5645,23 @@ export default function App() {
       <AdminLoginModal
         isOpen={adminLoginModalOpen}
         onClose={() => setAdminLoginModalOpen(false)}
-        onSuccess={() => {
-          setIsAdminLoggedIn(true);
-          localStorage.setItem(STORAGE_KEYS.ADMIN, 'true');
+        onSuccess={(user) => {
+          setAuthUser(user);
           setAdminLoginModalOpen(false);
-          showToast('Berhasil masuk sebagai Admin Kurikulum.');
+          showToast(
+            user.role === 'guru'
+              ? `Berhasil masuk sebagai Guru (${user.username}).`
+              : 'Berhasil masuk sebagai Admin Kurikulum.'
+          );
         }}
         onGoogleLogin={async () => {
-          const { accessToken } = await signInWithGoogleAndGetToken();
+          const { user, accessToken } = await signInWithGoogleAndGetToken();
           setDriveAccessToken(accessToken);
-          setIsAdminLoggedIn(true);
-          localStorage.setItem(STORAGE_KEYS.ADMIN, 'true');
+          setAuthUser({
+            username: user.email || 'admin',
+            role: 'admin',
+            displayName: 'Admin Kurikulum',
+          });
           setAdminLoginModalOpen(false);
           showToast(
             'Berhasil masuk dengan Google (Firestore & Google Drive Aktif).'
@@ -5587,7 +5738,7 @@ export default function App() {
         onConfirm={() => {
           if (pendingDeleteId !== null) {
             const next = driveFolders.filter((f) => f.id !== pendingDeleteId);
-            updateDriveData(next, 'Edit Manual Admin Kurikulum');
+            updateDriveData(next, editSourceLabel);
             showToast('Folder Google Drive berhasil dihapus.');
           }
           setPendingDeleteId(null);
@@ -5724,7 +5875,7 @@ export default function App() {
                   idx === dokumenEditIndex ? newItem : item
                 )
               : [newItem, ...dokumenKurikulumData];
-          updateDokumenData(next, 'Edit Manual Admin Kurikulum');
+          updateDokumenData(next, editSourceLabel);
           showToast(
             dokumenEditIndex !== null
               ? 'Dokumen kurikulum berhasil diperbarui.'
@@ -5772,7 +5923,7 @@ export default function App() {
             driveEditId !== null
               ? driveFolders.map((f) => (f.id === driveEditId ? payload : f))
               : [payload, ...driveFolders];
-          updateDriveData(next, 'Edit Manual Admin Kurikulum');
+          updateDriveData(next, editSourceLabel);
           showToast(
             driveEditId !== null
               ? 'Folder Google Drive berhasil diperbarui.'

@@ -50,7 +50,13 @@ import {
   LinkTerkaitKategori,
   LinkTerkaitIkon,
 } from '../data/defaultData';
-import { getDriveAccessToken, signInWithGoogleAndGetToken } from '../firebase';
+import {
+  AuthSessionUser,
+  getAuthSessionToken,
+  getDriveAccessToken,
+  loginWithCredentials,
+  signInWithGoogleAndGetToken,
+} from '../firebase';
 import {
   fetchDriveFolderFiles,
   fetchPublicDriveFolderFiles,
@@ -67,7 +73,7 @@ import {
 interface AdminLoginModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (user: AuthSessionUser) => void;
   onGoogleLogin?: () => Promise<void>;
 }
 
@@ -79,6 +85,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [hasError, setHasError] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorText, setErrorText] = useState(
     'Username atau password tidak sesuai. Silakan periksa kembali.'
   );
@@ -88,20 +95,29 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
       setUsername('');
       setPassword('');
       setHasError(false);
+      setIsSubmitting(false);
     }
   }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (username.trim() === 'admin' && password.trim() === 'admin123') {
-      onSuccess();
-    } else {
+    if (isSubmitting) return;
+    setHasError(false);
+    setIsSubmitting(true);
+    try {
+      const { user } = await loginWithCredentials(username.trim(), password);
+      onSuccess(user);
+    } catch (err) {
       setErrorText(
-        'Username atau password tidak sesuai. Silakan periksa kembali.'
+        err instanceof Error
+          ? err.message
+          : 'Username atau password tidak sesuai. Silakan periksa kembali.'
       );
       setHasError(true);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -114,7 +130,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
         <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-blue-100" />
-            <h3 className="text-base font-bold">Login Akun Admin Kurikulum</h3>
+            <h3 className="text-base font-bold">Login</h3>
           </div>
           <button
             type="button"
@@ -135,7 +151,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               htmlFor="admin-username"
               className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
             >
-              Username Admin
+              Username
             </label>
             <input
               type="text"
@@ -178,9 +194,10 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm"
+              disabled={isSubmitting}
+              className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm disabled:opacity-60"
             >
-              Masuk sebagai Admin
+              {isSubmitting ? 'Memeriksa...' : 'Masuk'}
             </button>
           </div>
         </form>
@@ -966,12 +983,19 @@ export const DokumenModal: React.FC<DokumenModalProps> = ({
 
     setIsUploadingFile(true);
     try {
+      const uploadHeaders: Record<string, string> = {
+        'Content-Type': file.type || 'application/octet-stream',
+        'X-File-Name': encodeURIComponent(file.name),
+        'X-Requested-With': 'XMLHttpRequest',
+      };
+      const sessionToken = getAuthSessionToken();
+      if (sessionToken) {
+        uploadHeaders['Authorization'] = `Bearer ${sessionToken}`;
+      }
       const res = await fetch('/api/upload-dokumen', {
         method: 'POST',
-        headers: {
-          'Content-Type': file.type || 'application/octet-stream',
-          'X-File-Name': encodeURIComponent(file.name),
-        },
+        credentials: 'include',
+        headers: uploadHeaders,
         body: file,
       });
 

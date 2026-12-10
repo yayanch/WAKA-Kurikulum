@@ -19,19 +19,105 @@ import {
 import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
-const firestoreDbId =
-  (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ||
-  'ai-studio-portalakademikku-3b4800b2-c45e-4dd8-8d4e-d297b5ac4df5';
-export const db = getFirestore(app, firestoreDbId);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
 export const SCOPES = ['https://www.googleapis.com/auth/drive.readonly'];
 SCOPES.forEach((scope) => googleProvider.addScope(scope));
 
-// In-memory cache for Google Workspace OAuth access token (never persisted to storage)
+// In-memory cache for Google Workspace OAuth access token & server session token (never persisted to storage)
 let cachedAccessToken: string | null = null;
+let authSessionToken: string | null = null;
 let isSigningIn = false;
+
+export type AuthUserRole = 'admin' | 'guru';
+
+export interface AuthSessionUser {
+  username: string;
+  role: AuthUserRole;
+  displayName: string;
+}
+
+export function setAuthSessionToken(token: string | null): void {
+  authSessionToken = token;
+}
+
+export function getAuthSessionToken(): string | null {
+  return authSessionToken;
+}
+
+export async function loginWithCredentials(
+  username: string,
+  password: string
+): Promise<{ token: string; user: AuthSessionUser }> {
+  const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    body: JSON.stringify({ username, password }),
+  });
+  const payload = (await res.json().catch(() => ({}))) as {
+    token?: string;
+    user?: AuthSessionUser;
+    error?: string;
+  };
+  if (!res.ok || !payload.token || !payload.user) {
+    throw new Error(
+      payload.error ||
+        'Username atau password tidak sesuai. Silakan periksa kembali.'
+    );
+  }
+  authSessionToken = payload.token;
+  return { token: payload.token, user: payload.user };
+}
+
+export async function fetchCurrentAuthSession(): Promise<AuthSessionUser | null> {
+  try {
+    const headers: Record<string, string> = {};
+    if (authSessionToken) {
+      headers['Authorization'] = `Bearer ${authSessionToken}`;
+    }
+    const res = await fetch('/api/auth/session', {
+      credentials: 'include',
+      headers,
+    });
+    if (!res.ok) return null;
+    const payload = (await res.json()) as {
+      authenticated?: boolean;
+      token?: string | null;
+      user?: AuthSessionUser | null;
+    };
+    if (payload.authenticated && payload.user) {
+      if (payload.token) {
+        authSessionToken = payload.token;
+      }
+      return payload.user;
+    }
+    authSessionToken = null;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function logoutAuthSession(): Promise<void> {
+  authSessionToken = null;
+  try {
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+    });
+  } catch {
+    // Ignore logout network error
+  }
+}
 
 onAuthStateChanged(auth, (user) => {
   if (!user && !isSigningIn) {
@@ -172,8 +258,16 @@ export async function fetchCurriculumModule<T>(
 ): Promise<{ items: T[]; sourceLabel: string } | null> {
   // 1. Try server-side persistent JSON store first (/api/curriculum-modules/:moduleId)
   try {
+    const headers: Record<string, string> = {};
+    if (authSessionToken) {
+      headers['Authorization'] = `Bearer ${authSessionToken}`;
+    }
     const res = await fetch(
-      `/api/curriculum-modules/${encodeURIComponent(moduleId)}`
+      `/api/curriculum-modules/${encodeURIComponent(moduleId)}`,
+      {
+        credentials: 'include',
+        headers,
+      }
     );
     if (res.ok) {
       const payload = (await res.json()) as {
@@ -201,9 +295,17 @@ export async function fetchCurriculumModule<T>(
               : 'Database Kurikulum',
         };
       }
+    } else if (moduleId === 'drive' && (res.status === 401 || res.status === 403)) {
+      if (!auth.currentUser) {
+        return null;
+      }
     }
   } catch {
     // Fall through to local/Firestore check if server route is unreachable
+  }
+
+  if (moduleId === 'drive' && !auth.currentUser && !authSessionToken) {
+    return null;
   }
 
   // 2. If this browser already has local admin modifications, do NOT overwrite with older initial Firestore seed data
@@ -268,11 +370,19 @@ export async function saveCurriculumModule<T>(
 
   // 2. Persist to server-side storage (/api/curriculum-modules/:moduleId) so all visitors see the update
   try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+    };
+    if (authSessionToken) {
+      headers['Authorization'] = `Bearer ${authSessionToken}`;
+    }
     const res = await fetch(
       `/api/curriculum-modules/${encodeURIComponent(safeModuleId)}`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers,
         body: JSON.stringify({
           items: safeItems,
           sourceLabel: safeSourceLabel,

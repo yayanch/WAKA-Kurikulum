@@ -1,0 +1,23 @@
+[
+  {
+    "username": "admin",
+    "role": "admin",
+    "displayName": "Admin Kurikulum",
+    "salt": "157d11e48be8cd85d22f4fb650dbcfab",
+    "passwordHash": "2f1fdbde7c9a03f6d1075d8ad27542ff13c015804a277552dff772dae8fa598c6b438054d1fef6028199b4710ad804b6bc3bccccb3c240558f741fafa6eed6df"
+  },
+  {
+    "username": "sas_guru",
+    "role": "guru",
+    "displayName": "Guru SAS",
+    "salt": "c222f49f77b31875777a01ae65599607",
+    "passwordHash": "31b18df186d35e667178f0c9fbeec84ca6993149f5f4d85e893c6d5a4783469f96c2a9583a82beff41005bc31b25a9bc5e169f39738b91f2184d93511be0c759"
+  },
+  {
+    "username": "guru",
+    "role": "guru",
+    "displayName": "Guru Egar",
+    "salt": "36fd81b7390a462fb5a8192156f9dd72",
+    "passwordHash": "c9876976a7e1db3326b548d6e0390e882aa83f65b49aef8fd5c6fda32a399ff360cfee7c2a2828cf875c67df598f0ae2dad39bced8f259c25cb35657e83ef61c"
+  }
+]

@@ -1,13 +1,19 @@
 import express from 'express';
+import type { Request, Response } from 'express';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createServer as createViteServer } from 'vite';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DATA_STORE_PATH = path.join(__dirname, 'curriculum-data.json');
+const AUTH_USERS_PATH = path.join(__dirname, 'auth-users.json');
 const DOKUMEN_UPLOADS_DIR = path.join(__dirname, 'uploads', 'dokumen');
+const SESSION_SECRET =
+  process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const SESSION_COOKIE_NAME = 'smkn6_session';
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
 const ALLOWED_DOC_EXTENSIONS = new Set([
   '.pdf',
@@ -58,6 +64,279 @@ const VALID_MODULE_IDS = new Set([
   'links',
   'settings',
 ]);
+
+const GURU_WRITABLE_MODULES = new Set(['drive', 'dokumen', 'berita']);
+
+type AuthRole = 'admin' | 'guru';
+
+interface StoredAuthUser {
+  username: string;
+  role: AuthRole;
+  displayName: string;
+  salt: string;
+  passwordHash: string;
+}
+
+interface SessionUser {
+  username: string;
+  role: AuthRole;
+  displayName: string;
+}
+
+interface SessionPayload extends SessionUser {
+  exp: number;
+}
+
+function readAuthUsers(): StoredAuthUser[] {
+  try {
+    if (fs.existsSync(AUTH_USERS_PATH)) {
+      const raw = fs.readFileSync(AUTH_USERS_PATH, 'utf-8');
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter(
+          (u): u is StoredAuthUser =>
+            u &&
+            typeof u.username === 'string' &&
+            (u.role === 'admin' || u.role === 'guru') &&
+            typeof u.salt === 'string' &&
+            typeof u.passwordHash === 'string'
+        );
+      }
+    }
+  } catch (err) {
+    console.warn('Gagal membaca auth-users.json:', err);
+  }
+  return [];
+}
+
+function verifyScryptPassword(
+  password: string,
+  salt: string,
+  expectedHashHex: string
+): boolean {
+  try {
+    const derived = crypto.scryptSync(password, salt, 64);
+    const expected = Buffer.from(expectedHashHex, 'hex');
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+function safeEqualStrings(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function authenticateCredentials(
+  usernameInput: string,
+  passwordInput: string
+): SessionUser | null {
+  const username = usernameInput.trim();
+  if (!username || !passwordInput || username.length > 64 || passwordInput.length > 128) {
+    return null;
+  }
+
+  // Optional environment overrides take precedence when configured
+  const envAdminUser = (process.env.ADMIN_USERNAME || 'admin').trim();
+  const envAdminPass = process.env.ADMIN_PASSWORD;
+  if (envAdminPass && safeEqualStrings(username, envAdminUser)) {
+    if (safeEqualStrings(passwordInput, envAdminPass)) {
+      return {
+        username: envAdminUser,
+        role: 'admin',
+        displayName: 'Admin Kurikulum',
+      };
+    }
+    return null;
+  }
+
+  const envGuruUser = (process.env.GURU_USERNAME || 'sas_guru').trim();
+  const envGuruPass = process.env.GURU_PASSWORD;
+  if (envGuruPass && safeEqualStrings(username, envGuruUser)) {
+    if (safeEqualStrings(passwordInput, envGuruPass)) {
+      return {
+        username: envGuruUser,
+        role: 'guru',
+        displayName: 'Guru SAS',
+      };
+    }
+    return null;
+  }
+
+  const users = readAuthUsers();
+  const matched = users.find((u) => u.username === username);
+  if (!matched) return null;
+  if (!verifyScryptPassword(passwordInput, matched.salt, matched.passwordHash)) {
+    return null;
+  }
+
+  return {
+    username: matched.username,
+    role: matched.role,
+    displayName: matched.displayName || matched.username,
+  };
+}
+
+function signSessionToken(user: SessionUser): string {
+  const payload: SessionPayload = {
+    username: user.username,
+    role: user.role,
+    displayName: user.displayName,
+    exp: Date.now() + SESSION_TTL_MS,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf-8').toString(
+    'base64url'
+  );
+  const sig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(encoded)
+    .digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifySessionToken(token: string): SessionUser | null {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 2) return null;
+    const [encoded, sig] = parts;
+    const expectedSig = crypto
+      .createHmac('sha256', SESSION_SECRET)
+      .update(encoded)
+      .digest('base64url');
+    const sigBuf = Buffer.from(sig, 'utf-8');
+    const expectedBuf = Buffer.from(expectedSig, 'utf-8');
+    if (
+      sigBuf.length !== expectedBuf.length ||
+      !crypto.timingSafeEqual(sigBuf, expectedBuf)
+    ) {
+      return null;
+    }
+    const parsed = JSON.parse(
+      Buffer.from(encoded, 'base64url').toString('utf-8')
+    ) as Partial<SessionPayload>;
+    if (
+      !parsed ||
+      typeof parsed.username !== 'string' ||
+      (parsed.role !== 'admin' && parsed.role !== 'guru') ||
+      typeof parsed.exp !== 'number' ||
+      parsed.exp <= Date.now()
+    ) {
+      return null;
+    }
+    return {
+      username: parsed.username,
+      role: parsed.role,
+      displayName:
+        typeof parsed.displayName === 'string'
+          ? parsed.displayName
+          : parsed.username,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function parseCookies(cookieHeader: string | undefined): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (!cookieHeader) return result;
+  for (const part of cookieHeader.split(';')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = part.slice(0, eqIdx).trim();
+    const val = part.slice(eqIdx + 1).trim();
+    if (key) {
+      try {
+        result[key] = decodeURIComponent(val);
+      } catch {
+        result[key] = val;
+      }
+    }
+  }
+  return result;
+}
+
+function isSameOriginMutation(req: Request): boolean {
+  if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
+    return true;
+  }
+  const origin = req.headers.origin;
+  const host = (req.headers['x-forwarded-host'] || req.headers.host || '')
+    .toString()
+    .split(',')[0]
+    .trim();
+  if (typeof origin === 'string' && host) {
+    try {
+      return new URL(origin).host === host;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+function resolveRequestAuth(
+  req: Request
+): { user: SessionUser; token: string } | null {
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    const user = verifySessionToken(token);
+    if (user) {
+      return { user, token };
+    }
+  }
+
+  const cookies = parseCookies(req.headers.cookie);
+  const cookieToken = cookies[SESSION_COOKIE_NAME];
+  if (cookieToken) {
+    const isMutating = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+    if (isMutating && !isSameOriginMutation(req)) {
+      return null;
+    }
+    const user = verifySessionToken(cookieToken);
+    if (user) {
+      return { user, token: cookieToken };
+    }
+  }
+
+  return null;
+}
+
+function setSessionCookie(res: Response, req: Request, token: string): void {
+  const isHttps =
+    req.secure || req.headers['x-forwarded-proto'] === 'https';
+  const maxAgeSec = Math.floor(SESSION_TTL_MS / 1000);
+  const attrs = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    `Max-Age=${maxAgeSec}`,
+    isHttps ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (isHttps) {
+    attrs.push('Secure', 'Partitioned');
+  }
+  res.setHeader('Set-Cookie', attrs.join('; '));
+}
+
+function clearSessionCookie(res: Response, req: Request): void {
+  const isHttps =
+    req.secure || req.headers['x-forwarded-proto'] === 'https';
+  const attrs = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    'Max-Age=0',
+    isHttps ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (isHttps) {
+    attrs.push('Secure', 'Partitioned');
+  }
+  res.setHeader('Set-Cookie', attrs.join('; '));
+}
 
 interface StoredModuleEntry {
   moduleId: string;
@@ -243,14 +522,63 @@ function parseEmbeddedFolderHtml(html: string): ParsedDriveFile[] {
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
+  app.set('trust proxy', 1);
 
   app.use(express.json({ limit: '5mb' }));
+
+  app.post('/api/auth/login', (req, res) => {
+    const { username, password } = req.body || {};
+    if (typeof username !== 'string' || typeof password !== 'string') {
+      res.status(400).json({ error: 'Username dan password wajib diisi.' });
+      return;
+    }
+    const user = authenticateCredentials(username, password);
+    if (!user) {
+      res.status(401).json({
+        error: 'Username atau password tidak sesuai. Silakan periksa kembali.',
+      });
+      return;
+    }
+    const token = signSessionToken(user);
+    setSessionCookie(res, req, token);
+    res.json({ ok: true, token, user });
+  });
+
+  app.get('/api/auth/session', (req, res) => {
+    const authResult = resolveRequestAuth(req);
+    if (!authResult) {
+      res.json({ authenticated: false, user: null, token: null });
+      return;
+    }
+    res.json({
+      authenticated: true,
+      user: authResult.user,
+      token: authResult.token,
+    });
+  });
+
+  app.post('/api/auth/logout', (req, res) => {
+    clearSessionCookie(res, req);
+    res.json({ ok: true });
+  });
 
   app.get('/api/curriculum-modules/:moduleId', (req, res) => {
     const { moduleId } = req.params;
     if (!VALID_MODULE_IDS.has(moduleId)) {
       res.status(400).json({ error: 'Module ID tidak valid.' });
       return;
+    }
+    if (moduleId === 'drive') {
+      const authResult = resolveRequestAuth(req);
+      if (
+        !authResult ||
+        (authResult.user.role !== 'admin' && authResult.user.role !== 'guru')
+      ) {
+        res.status(401).json({
+          error: 'Hanya akun Guru atau Admin yang dapat melihat Hasil Ujian.',
+        });
+        return;
+      }
     }
     const allModules = readStoredModules();
     const entry = allModules[moduleId];
@@ -268,9 +596,24 @@ async function startServer() {
   });
 
   app.post('/api/curriculum-modules/:moduleId', (req, res) => {
+    const authResult = resolveRequestAuth(req);
+    if (!authResult) {
+      res.status(401).json({ error: 'Silakan login terlebih dahulu.' });
+      return;
+    }
     const { moduleId } = req.params;
     if (!VALID_MODULE_IDS.has(moduleId)) {
       res.status(400).json({ error: 'Module ID tidak valid.' });
+      return;
+    }
+    if (
+      authResult.user.role === 'guru' &&
+      !GURU_WRITABLE_MODULES.has(moduleId)
+    ) {
+      res.status(403).json({
+        error:
+          'Akun Guru hanya diizinkan mengelola Hasil Ujian, Dokumen Kurikulum, dan Berita.',
+      });
       return;
     }
     const { items, sourceLabel } = req.body || {};
@@ -285,6 +628,8 @@ async function startServer() {
       sourceLabel:
         typeof sourceLabel === 'string' && sourceLabel.trim().length > 0
           ? sourceLabel.trim().slice(0, 256)
+          : authResult.user.role === 'guru'
+          ? `Edit Guru (${authResult.user.username})`
           : 'Edit Manual Admin Kurikulum',
       updatedAt: Date.now(),
     };
@@ -297,6 +642,11 @@ async function startServer() {
     '/api/upload-dokumen',
     express.raw({ type: '*/*', limit: '25mb' }),
     (req, res) => {
+      const authResult = resolveRequestAuth(req);
+      if (!authResult) {
+        res.status(401).json({ error: 'Silakan login terlebih dahulu.' });
+        return;
+      }
       try {
         const rawHeaderName = req.headers['x-file-name'];
         const decodedName =
@@ -377,6 +727,17 @@ async function startServer() {
   });
 
   app.get('/api/drive-folder', async (req, res) => {
+    const authResult = resolveRequestAuth(req);
+    if (
+      !authResult ||
+      (authResult.user.role !== 'admin' && authResult.user.role !== 'guru')
+    ) {
+      res.status(401).json({
+        error: 'Hanya akun Guru atau Admin yang dapat melihat Hasil Ujian.',
+        files: [],
+      });
+      return;
+    }
     const rawTarget =
       (req.query.url as string) || (req.query.folderId as string) || '';
     const folderId = extractFolderId(rawTarget);
@@ -428,6 +789,7 @@ async function startServer() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',

@@ -1,5 +1,5 @@
 import { DriveFileItem } from '../data/defaultData';
-import { clearDriveAccessToken } from '../firebase';
+import { clearDriveAccessToken, getAuthSessionToken } from '../firebase';
 
 export class DriveAuthExpiredError extends Error {
   constructor(
@@ -178,8 +178,17 @@ export async function fetchPublicDriveFolderFiles(
   }
 
   try {
+    const headers: Record<string, string> = {};
+    const sessionToken = getAuthSessionToken();
+    if (sessionToken) {
+      headers['Authorization'] = `Bearer ${sessionToken}`;
+    }
     const response = await fetch(
-      `/api/drive-folder?folderId=${encodeURIComponent(folderId)}`
+      `/api/drive-folder?folderId=${encodeURIComponent(folderId)}`,
+      {
+        credentials: 'include',
+        headers,
+      }
     );
     if (!response.ok) {
       return null;

@@ -96,8 +96,11 @@ service cloud.firestore {
 
     // Collection 1: Curriculum Modules (/curriculum_modules/{moduleId})
     match /curriculum_modules/{moduleId} {
-      // Single-document read for public curriculum modules (kalender, jadwal, staff, dokumen, walikelas, drive)
-      allow get: if isValidId(moduleId) && (resource == null || existing().visibility == 'public');
+      // Single-document read: public modules are readable by everyone, while 'drive' (Hasil Ujian) is restricted to admins
+      allow get: if isValidId(moduleId) && (
+        (moduleId == 'drive' && isAdmin()) ||
+        (moduleId != 'drive' && (resource == null || existing().visibility == 'public'))
+      );
 
       // List queries are disabled; client fetches known module IDs directly via getDoc
       allow list: if false;
