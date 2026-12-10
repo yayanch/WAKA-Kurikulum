@@ -7,7 +7,8 @@ export type TabId =
   | 'dokumen'
   | 'walikelas'
   | 'berita'
-  | 'lainnya';
+  | 'lainnya'
+  | 'visitorlog';
 
 export interface KalenderItem {
   tanggal: string;
@@ -119,6 +120,16 @@ export interface LinkTerkaitItem {
   ikonUrl?: string;
 }
 
+export interface VisitorLogItem {
+  id: string;
+  timestamp: string;
+  path: string;
+  tabId: string;
+  userAgent: string;
+  ipMask: string;
+  deviceType: string;
+}
+
 export const STORAGE_KEYS = {
   KALENDER: 'smkn6garut_kalender_akademik_v1',
   KALENDER_SOURCE: 'smkn6garut_kalender_source_v1',
@@ -135,6 +146,7 @@ export const STORAGE_KEYS = {
   LINKS: 'smkn6garut_link_terkait_v1',
   ADMIN: 'smkn6garut_admin_logged_in_v1',
   THEME: 'smkn6garut_theme_v1',
+  VISITOR_LOG: 'smkn6garut_visitor_log_v1',
 };
 
 export const DEFAULT_SOURCE_LABEL =

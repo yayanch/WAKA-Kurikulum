@@ -44,6 +44,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Type,
+  Activity,
 } from 'lucide-react';
 import {
   TabId,
@@ -56,6 +57,7 @@ import {
   DriveFolderItem,
   BeritaItem,
   LinkTerkaitItem,
+  VisitorLogItem,
   STORAGE_KEYS,
   DEFAULT_SOURCE_LABEL,
   defaultKalenderAkademikData,
@@ -181,6 +183,7 @@ const TAB_PATHS: Record<TabId, string> = {
   walikelas: '/wali-kelas',
   berita: '/berita',
   lainnya: '/lain-lain',
+  visitorlog: '/log-pengunjung',
 };
 
 function resolveTabFromUrl(): TabId {
@@ -213,6 +216,9 @@ function resolveTabFromUrl(): TabId {
     case 'lain-lain':
     case 'lainnya':
       return 'lainnya';
+    case 'log-pengunjung':
+    case 'visitorlog':
+      return 'visitorlog';
     case 'beranda':
     default:
       return 'beranda';
@@ -516,6 +522,20 @@ export default function App() {
   const [pendingDeleteLinkId, setPendingDeleteLinkId] = useState<number | null>(
     null
   );
+  const [visitorLogs, setVisitorLogs] = useState<VisitorLogItem[]>(() => {
+    const fallback: VisitorLogItem[] = [
+      {
+        id: 'log-init-1',
+        timestamp: new Date(Date.now() - 3600000).toLocaleString('id-ID'),
+        path: '/',
+        tabId: 'beranda',
+        userAgent: navigator.userAgent,
+        ipMask: '192.168.1.xxx',
+        deviceType: /mobile/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop',
+      },
+    ];
+    return loadFromStorage(STORAGE_KEYS.VISITOR_LOG, fallback, true);
+  });
   const [heroSlideIndex, setHeroSlideIndex] = useState(0);
   const [isHeroSliderPaused, setIsHeroSliderPaused] = useState(false);
   const [heroBgAvgColor, setHeroBgAvgColor] = useState<RgbColor | null>(null);
@@ -956,6 +976,37 @@ export default function App() {
       console.warn('Gagal menyimpan link terkait ke localStorage:', err);
     }
   }, [linkTerkaitData]);
+
+  // Persist & Record Visitor Log
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEYS.VISITOR_LOG,
+        JSON.stringify(visitorLogs)
+      );
+    } catch (err) {
+      console.warn('Gagal menyimpan log pengunjung ke localStorage:', err);
+    }
+  }, [visitorLogs]);
+
+  // Track visitor visit on tab change
+  useEffect(() => {
+    const newLog: VisitorLogItem = {
+      id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: new Date().toLocaleString('id-ID', {
+        dateStyle: 'medium',
+        timeStyle: 'medium',
+      }),
+      path: window.location.pathname || TAB_PATHS[currentActiveTab] || '/',
+      tabId: currentActiveTab,
+      userAgent: navigator.userAgent,
+      ipMask: '125.160.x.x',
+      deviceType: /mobile|android|iphone/i.test(navigator.userAgent)
+        ? 'Mobile'
+        : 'Desktop',
+    };
+    setVisitorLogs((prev) => [newLog, ...prev.slice(0, 199)]);
+  }, [currentActiveTab]);
 
   // Persist Logo & Sync Favicon in document.head
   useEffect(() => {
@@ -1565,6 +1616,7 @@ export default function App() {
     id: TabId;
     label: string;
     icon: React.FC<{ className?: string }>;
+    adminOnly?: boolean;
   }[] = [
     { id: 'beranda', label: 'Beranda', icon: LayoutGrid },
     { id: 'kalender', label: 'Kalender Akademik', icon: CalendarDays },
@@ -1575,7 +1627,17 @@ export default function App() {
     { id: 'walikelas', label: 'Wali Kelas', icon: UserCheck },
     { id: 'berita', label: 'Berita', icon: Newspaper },
     { id: 'lainnya', label: 'Lain-lain', icon: FolderArchive },
+    {
+      id: 'visitorlog',
+      label: 'Log Pengunjung',
+      icon: Activity,
+      adminOnly: true,
+    },
   ];
+
+  const visibleNavItems = navItems.filter(
+    (item) => !item.adminOnly || isAdminLoggedIn
+  );
 
   const katColors: Record<string, string> = {
     KBM: 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300',
@@ -1769,7 +1831,7 @@ export default function App() {
                 : 'hidden overflow-hidden max-h-0 opacity-0 pointer-events-none py-0'
             }`}
           >
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const isTarget = currentActiveTab === item.id;
               return (
@@ -1801,7 +1863,7 @@ export default function App() {
               mobileMenuOpen ? 'grid' : 'hidden'
             } lg:hidden pb-4 pt-3 border-t border-white/15 grid-cols-3 sm:grid-cols-4 gap-2`}
           >
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const isTarget = currentActiveTab === item.id;
               return (
@@ -4099,6 +4161,141 @@ export default function App() {
           }}
           showToast={showToast}
         />
+
+        {/* ========================================================= */}
+        {/* TAB 10: LOG PENGUNJUNG (KHUSUS ADMIN)                     */}
+        {/* ========================================================= */}
+        <section
+          id="tab-visitorlog"
+          className={`tab-content space-y-6 ${
+            currentActiveTab === 'visitorlog' ? '' : 'hidden'
+          }`}
+        >
+          <div className="glass-card rounded-2xl p-5 sm:p-6 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-700">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-bold text-navy-900 dark:text-white">
+                  Log Akses Pengunjung
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                  Riwayat kunjungan, aktivitas tab, dan perangkat pengunjung portal secara real-time.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {isAdminLoggedIn && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVisitorLogs([]);
+                      showToast('Riwayat log pengunjung berhasil dibersihkan.');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Bersihkan Log
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {isAdminLoggedIn ? (
+              <div className="mt-5 space-y-4">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
+                  <span>Total Tercatat: {visitorLogs.length} Aktivitas Kunjungan</span>
+                  <span className="text-[11px] text-slate-400">Penyimpanan Sesi Lokal & Browser</span>
+                </div>
+
+                {visitorLogs.length === 0 ? (
+                  <div className="py-12 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/30">
+                    <p className="text-sm font-bold text-navy-900 dark:text-white">
+                      Belum Ada Log Kunjungan
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Aktivitas kunjungan halaman akan tercatat di sini secara otomatis.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white text-xs uppercase tracking-wider">
+                            <th className="py-3.5 px-4">Waktu Akses</th>
+                            <th className="py-3 px-3">Halaman / Tab</th>
+                            <th className="py-3 px-3">Path URL</th>
+                            <th className="py-3 px-3">Perangkat</th>
+                            <th className="py-3 px-4">Informasi Browser</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/70 dark:bg-slate-900/50">
+                          {visitorLogs.map((log) => (
+                            <tr
+                              key={log.id}
+                              className="hover:bg-sky-50/70 dark:hover:bg-slate-800/70 transition-colors text-xs"
+                            >
+                              <td className="py-3 px-4 font-bold text-navy-900 dark:text-white whitespace-nowrap">
+                                {log.timestamp}
+                              </td>
+                              <td className="py-3 px-3 font-semibold text-sky-700 dark:text-sky-400 whitespace-nowrap">
+                                <span className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-900/50">
+                                  {log.tabId.toUpperCase()}
+                                </span>
+                              </td>
+                              <td className="py-3 px-3 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                {log.path}
+                              </td>
+                              <td className="py-3 px-3 font-semibold whitespace-nowrap">
+                                <span className="px-2 py-0.5 rounded-md text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                  {log.deviceType}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px] truncate max-w-xs" title={log.userAgent}>
+                                {log.userAgent}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="md:hidden space-y-2.5">
+                      {visitorLogs.map((log) => (
+                        <div
+                          key={log.id}
+                          className="glass-subcard p-3.5 rounded-xl space-y-2 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-navy-900 dark:text-white">
+                              {log.timestamp}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300">
+                              {log.tabId.toUpperCase()}
+                            </span>
+                          </div>
+                          <div className="text-slate-600 dark:text-slate-300 font-mono text-[11px]">
+                            Path: {log.path} • Perangkat: {log.deviceType}
+                          </div>
+                          <div className="text-[10px] text-slate-400 font-mono truncate" title={log.userAgent}>
+                            {log.userAgent}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="py-12 px-4 text-center rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 space-y-3 mt-5">
+                <p className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                  Akses Terbatas untuk Admin
+                </p>
+                <p className="text-xs text-amber-700 dark:text-amber-300">
+                  Log akses pengunjung hanya dapat dilihat oleh akun Administrator yang telah masuk.
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
 
         {/* ========================================================= */}
         {/* TAB 8: BERITA & PENGUMUMAN KURIKULUM                      */}
