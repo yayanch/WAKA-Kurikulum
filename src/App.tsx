@@ -541,37 +541,60 @@ export default function App() {
   });
   const [onlineCount, setOnlineCount] = useState<number>(() => {
     try {
-      const sessionId = Math.random().toString(36).substring(2);
+      const storedAddr =
+        localStorage.getItem('smkn6_visitor_unique_address') ||
+        `visitor-${Math.random().toString(36).substring(2, 10)}`;
+      localStorage.setItem('smkn6_visitor_unique_address', storedAddr);
       const now = Date.now();
-      const raw = localStorage.getItem('smkn6_online_sessions');
-      let sessions: Array<{ id: string; lastSeen: number }> = raw ? JSON.parse(raw) : [];
-      sessions = sessions.filter(s => now - s.lastSeen < 120000);
-      if (!sessions.some(s => s.id === sessionId)) {
-        sessions.push({ id: sessionId, lastSeen: now });
+      const raw = localStorage.getItem('smkn6_unique_online_visitors');
+      let sessions: Array<{ address: string; lastSeen: number }> = raw
+        ? JSON.parse(raw)
+        : [];
+      sessions = sessions.filter((s) => now - s.lastSeen < 120000);
+      if (!sessions.some((s) => s.address === storedAddr)) {
+        sessions.push({ address: storedAddr, lastSeen: now });
       }
-      localStorage.setItem('smkn6_online_sessions', JSON.stringify(sessions));
-      return Math.max(1, sessions.length);
+      localStorage.setItem('smkn6_unique_online_visitors', JSON.stringify(sessions));
+      const uniqueAddresses = new Set(sessions.map((s) => s.address));
+      return Math.max(1, uniqueAddresses.size);
     } catch {
       return 1;
     }
   });
 
   useEffect(() => {
-    const sessionId = Math.random().toString(36).substring(2);
+    fetch('https://api.ipify.org?format=json')
+      .then((res) => res.json())
+      .then((data: { ip?: string }) => {
+        if (data.ip) {
+          localStorage.setItem('smkn6_visitor_unique_address', data.ip);
+        }
+      })
+      .catch(() => {});
+
     const interval = setInterval(() => {
       try {
+        const storedAddr =
+          localStorage.getItem('smkn6_visitor_unique_address') ||
+          'visitor-fallback';
         const now = Date.now();
-        const raw = localStorage.getItem('smkn6_online_sessions');
-        let sessions: Array<{ id: string; lastSeen: number }> = raw ? JSON.parse(raw) : [];
-        sessions = sessions.filter(s => now - s.lastSeen < 120000);
-        const existing = sessions.find(s => s.id === sessionId);
+        const raw = localStorage.getItem('smkn6_unique_online_visitors');
+        let sessions: Array<{ address: string; lastSeen: number }> = raw
+          ? JSON.parse(raw)
+          : [];
+        sessions = sessions.filter((s) => now - s.lastSeen < 120000);
+        const existing = sessions.find((s) => s.address === storedAddr);
         if (existing) {
           existing.lastSeen = now;
         } else {
-          sessions.push({ id: sessionId, lastSeen: now });
+          sessions.push({ address: storedAddr, lastSeen: now });
         }
-        localStorage.setItem('smkn6_online_sessions', JSON.stringify(sessions));
-        setOnlineCount(Math.max(1, sessions.length));
+        localStorage.setItem(
+          'smkn6_unique_online_visitors',
+          JSON.stringify(sessions)
+        );
+        const uniqueAddresses = new Set(sessions.map((s) => s.address));
+        setOnlineCount(Math.max(1, uniqueAddresses.size));
       } catch {
         // fallback
       }
