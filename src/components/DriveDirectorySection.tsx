@@ -2,8 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
-  Check,
-  Copy,
   Download,
   Edit3,
   ExternalLink,
@@ -120,7 +118,6 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
   const [filterSearch, setFilterSearch] = useState('');
   const [filterJenis, setFilterJenis] = useState('ALL');
   const [inlineFileSearch, setInlineFileSearch] = useState('');
-  const [copiedFileKey, setCopiedFileKey] = useState<string | null>(null);
 
   const [liveDriveFilesMap, setLiveDriveFilesMap] = useState<
     Record<number, DriveFileItem[]>
@@ -414,32 +411,7 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
     return { viewHref, downloadHref };
   };
 
-  const handleCopyFileLink = (
-    fileKey: string,
-    file: DriveFileItem,
-    fallbackFolderUrl: string
-  ) => {
-    const { viewHref } = buildFileLinks(file, fallbackFolderUrl);
-    const origin =
-      typeof window !== 'undefined' ? window.location.origin : '';
-    // Construct domain-scoped relative/absolute link referencing current domain
-    const shareableLink = /^https?:\/\//i.test(viewHref)
-      ? viewHref
-      : `${origin}${viewHref.startsWith('/') ? '' : '/'}${viewHref}`;
 
-    navigator.clipboard
-      .writeText(shareableLink)
-      .then(() => {
-        setCopiedFileKey(fileKey);
-        showToast(`Link file "${file.name}" berhasil disalin.`);
-        setTimeout(() => {
-          setCopiedFileKey((prev) => (prev === fileKey ? null : prev));
-        }, 2000);
-      })
-      .catch(() => {
-        showToast('Gagal menyalin link file ke clipboard.');
-      });
-  };
 
   return (
     <section
@@ -674,31 +646,7 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                             </td>
                             <td className="py-3 px-4 text-right whitespace-nowrap">
                               <div className="inline-flex items-center justify-end gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleCopyFileLink(
-                                      `match-${folder.id}-${file.id || file.name}-${idx}`,
-                                      file,
-                                      folder.url
-                                    )
-                                  }
-                                  title="Salin Link File (Domain Saat Ini)"
-                                  className={`p-2 rounded-xl text-white shadow-sm inline-flex items-center justify-center transition-colors ${
-                                    copiedFileKey ===
-                                    `match-${folder.id}-${file.id || file.name}-${idx}`
-                                      ? 'bg-emerald-600 hover:bg-emerald-700'
-                                      : 'bg-indigo-600 hover:bg-indigo-700'
-                                  }`}
-                                >
-                                  {copiedFileKey ===
-                                  `match-${folder.id}-${file.id || file.name}-${idx}` ? (
-                                    <Check className="w-4 h-4" />
-                                  ) : (
-                                    <Copy className="w-4 h-4" />
-                                  )}
-                                </button>
-                                <a
+                                                              <a
                                   href={viewHref}
                                   target="_blank"
                                   rel="noopener noreferrer"
@@ -759,30 +707,6 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                           </button>
                         </div>
                         <div className="inline-flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleCopyFileLink(
-                                `match-m-${folder.id}-${file.id || file.name}-${idx}`,
-                                file,
-                                folder.url
-                              )
-                            }
-                            title="Salin Link File (Domain Saat Ini)"
-                            className={`p-2 rounded-xl text-white ${
-                              copiedFileKey ===
-                              `match-m-${folder.id}-${file.id || file.name}-${idx}`
-                                ? 'bg-emerald-600'
-                                : 'bg-indigo-600'
-                            }`}
-                          >
-                            {copiedFileKey ===
-                            `match-m-${folder.id}-${file.id || file.name}-${idx}` ? (
-                              <Check className="w-4 h-4" />
-                            ) : (
-                              <Copy className="w-4 h-4" />
-                            )}
-                          </button>
                           <a
                             href={viewHref}
                             target="_blank"
@@ -1306,30 +1230,6 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                                 </p>
                               </div>
                               <div className="inline-flex items-center gap-1.5 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleCopyFileLink(
-                                      `inline-m-${activeInlineFolder.id}-${originalIndex}`,
-                                      file,
-                                      activeInlineFolder.url
-                                    )
-                                  }
-                                  title="Salin Link File (Domain Saat Ini)"
-                                  className={`p-2 rounded-xl text-white ${
-                                    copiedFileKey ===
-                                    `inline-m-${activeInlineFolder.id}-${originalIndex}`
-                                      ? 'bg-emerald-600'
-                                      : 'bg-indigo-600'
-                                  }`}
-                                >
-                                  {copiedFileKey ===
-                                  `inline-m-${activeInlineFolder.id}-${originalIndex}` ? (
-                                    <Check className="w-4 h-4" />
-                                  ) : (
-                                    <Copy className="w-4 h-4" />
-                                  )}
-                                </button>
                                 <a
                                   href={viewHref}
                                   target="_blank"
