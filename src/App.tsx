@@ -268,7 +268,8 @@ export default function App() {
   const [authUser, setAuthUser] = useState<AuthSessionUser | null>(null);
   const isAdminLoggedIn = authUser?.role === 'admin';
   const isGuruLoggedIn = authUser?.role === 'guru';
-  const canManageHasilUjian = isAdminLoggedIn || isGuruLoggedIn;
+  const canViewHasilUjian = isAdminLoggedIn || isGuruLoggedIn;
+  const canManageHasilUjian = isAdminLoggedIn;
   const canManageDokumen = isAdminLoggedIn;
   const canManageBerita = isAdminLoggedIn;
   const canManageLainnya = isAdminLoggedIn;
@@ -922,7 +923,7 @@ export default function App() {
       // Ignore storage errors
     }
 
-    if (!canManageHasilUjian) {
+    if (!canViewHasilUjian) {
       setDriveFolders([]);
       setActiveInlineFolderId(null);
       return () => {
@@ -947,7 +948,7 @@ export default function App() {
     return () => {
       isMounted = false;
     };
-  }, [canManageHasilUjian, authUser?.username]);
+  }, [canViewHasilUjian, authUser?.username]);
 
   useEffect(() => {
     try {
@@ -1265,7 +1266,7 @@ export default function App() {
     setMobileMenuOpen(false);
     if (tabId === 'nilai') {
       setActiveInlineFolderId(null);
-      if (!canManageHasilUjian) {
+      if (!canViewHasilUjian) {
         setAdminLoginModalOpen(true);
       }
     }
@@ -2534,7 +2535,7 @@ export default function App() {
                   tab: 'nilai' as TabId,
                   title: 'Hasil Ujian',
                   metaId: 'badge-beranda-drive',
-                  meta: canManageHasilUjian
+                  meta: canViewHasilUjian
                     ? `${driveFolders.length} Folder`
                     : 'Arsip Ujian',
                   icon: FolderOpen,
@@ -4114,10 +4115,10 @@ export default function App() {
           title="Hasil Ujian"
           isActiveTab={currentActiveTab === 'nilai'}
           folders={driveFolders}
-          isRestricted={!canManageHasilUjian}
+          isRestricted={!canViewHasilUjian}
           canEdit={canManageHasilUjian}
           canReset={isAdminLoggedIn}
-          canPersistSync={Boolean(canManageHasilUjian && (auth.currentUser || authUser))}
+          canPersistSync={Boolean(isAdminLoggedIn && (auth.currentUser || authUser))}
           driveAccessToken={driveAccessToken}
           onDriveAuthExpired={() => setDriveAccessToken(null)}
           activeInlineFolderId={activeInlineFolderId}
