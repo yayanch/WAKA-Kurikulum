@@ -65,7 +65,7 @@ const VALID_MODULE_IDS = new Set([
   'settings',
 ]);
 
-const GURU_WRITABLE_MODULES = new Set(['drive', 'dokumen', 'berita']);
+const GURU_WRITABLE_MODULES = new Set(['drive']);
 
 type AuthRole = 'admin' | 'guru';
 
@@ -611,8 +611,7 @@ async function startServer() {
       !GURU_WRITABLE_MODULES.has(moduleId)
     ) {
       res.status(403).json({
-        error:
-          'Akun Guru hanya diizinkan mengelola Hasil Ujian, Dokumen Kurikulum, dan Berita.',
+        error: 'Akun Guru hanya diizinkan mengelola Hasil Ujian.',
       });
       return;
     }
@@ -645,6 +644,12 @@ async function startServer() {
       const authResult = resolveRequestAuth(req);
       if (!authResult) {
         res.status(401).json({ error: 'Silakan login terlebih dahulu.' });
+        return;
+      }
+      if (authResult.user.role !== 'admin') {
+        res.status(403).json({
+          error: 'Hanya Admin yang diizinkan mengunggah dokumen kurikulum.',
+        });
         return;
       }
       try {

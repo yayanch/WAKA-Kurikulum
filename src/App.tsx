@@ -262,10 +262,10 @@ export default function App() {
   const isAdminLoggedIn = authUser?.role === 'admin';
   const isGuruLoggedIn = authUser?.role === 'guru';
   const canManageHasilUjian = isAdminLoggedIn || isGuruLoggedIn;
-  const canManageDokumen = isAdminLoggedIn || isGuruLoggedIn;
-  const canManageBerita = isAdminLoggedIn || isGuruLoggedIn;
+  const canManageDokumen = isAdminLoggedIn;
+  const canManageBerita = isAdminLoggedIn;
   const editSourceLabel = isGuruLoggedIn
-    ? `Edit Manual Guru (${authUser?.username || 'sas_guru'})`
+    ? `Edit Manual Guru (${authUser?.username || 'guru'})`
     : 'Edit Manual Admin Kurikulum';
   const [showDesktopNav, setShowDesktopNav] = useState<boolean>(
     () => resolveTabFromUrl() !== 'beranda'
@@ -1161,6 +1161,7 @@ export default function App() {
   };
 
   const openBeritaEditor = (articleId: number | null) => {
+    if (!canManageBerita) return;
     setCurrentActiveTab('berita');
     setMobileMenuOpen(false);
     setIsEditingBerita(true);
@@ -2152,7 +2153,7 @@ export default function App() {
                         </span>
                       )}
 
-                      {(canManageBerita || isAdminLoggedIn) && (
+                      {isAdminLoggedIn && (
                         <div className="no-print flex items-center gap-1.5 shrink-0">
                           {canManageBerita && (
                             <button
@@ -2169,21 +2170,19 @@ export default function App() {
                               <span>Berita</span>
                             </button>
                           )}
-                          {isAdminLoggedIn && (
-                            <button
-                              type="button"
-                              onClick={() => setLogoModalOpen(true)}
-                              title="Edit Background & Gradien Hero"
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl backdrop-blur-md text-[11px] font-bold shadow-sm transition-all ${
-                                isHeroLight
-                                  ? 'bg-slate-900/10 hover:bg-slate-900/20 text-slate-900'
-                                  : 'bg-white/15 hover:bg-white/25 text-white'
-                              }`}
-                            >
-                              <Palette className="w-3.5 h-3.5" />
-                              <span>Atur Hero</span>
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setLogoModalOpen(true)}
+                            title="Edit Background & Gradien Hero"
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl backdrop-blur-md text-[11px] font-bold shadow-sm transition-all ${
+                              isHeroLight
+                                ? 'bg-slate-900/10 hover:bg-slate-900/20 text-slate-900'
+                                : 'bg-white/15 hover:bg-white/25 text-white'
+                            }`}
+                          >
+                            <Palette className="w-3.5 h-3.5" />
+                            <span>Atur Hero</span>
+                          </button>
                         </div>
                       )}
                     </div>
@@ -3596,8 +3595,7 @@ export default function App() {
                   </div>
                   <div>
                     <p className="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">
-                      Pengelolaan Dokumen Kurikulum (
-                      {isGuruLoggedIn ? 'Mode Guru' : 'Mode Admin'})
+                      Pengelolaan Dokumen Kurikulum (Mode Admin)
                     </p>
                     <p className="text-[11px] text-slate-600 dark:text-slate-300">
                       Tambahkan dokumen kurikulum baru, perbarui informasi, atau
@@ -3647,7 +3645,7 @@ export default function App() {
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     Pilih kategori lain atau tambahkan dokumen kurikulum baru
-                    melalui mode Admin atau Guru.
+                    melalui mode Admin.
                   </p>
                 </div>
               ) : (
@@ -5263,8 +5261,7 @@ export default function App() {
                     </div>
                     <div>
                       <p className="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">
-                        Manajemen Artikel &amp; Berita (
-                        {isGuruLoggedIn ? 'Mode Guru' : 'Mode Admin'})
+                        Manajemen Artikel &amp; Berita (Mode Admin)
                       </p>
                       <p className="text-[11px] text-slate-600 dark:text-slate-300">
                         Kelola artikel, unggah gambar kegiatan dari perangkat
