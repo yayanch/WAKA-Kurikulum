@@ -12,6 +12,17 @@ import {
   CalendarDays,
   User,
   Link2,
+  Globe,
+  Building2,
+  BookOpen,
+  ClipboardCheck,
+  GraduationCap,
+  FileText,
+  Users,
+  Share2,
+  MessageCircle,
+  Award,
+  LayoutGrid,
 } from 'lucide-react';
 import {
   KalenderItem,
@@ -24,6 +35,7 @@ import {
   BeritaItem,
   LinkTerkaitItem,
   LinkTerkaitKategori,
+  LinkTerkaitIkon,
 } from '../data/defaultData';
 import { getDriveAccessToken, signInWithGoogleAndGetToken } from '../firebase';
 import {
@@ -3102,6 +3114,45 @@ export const BeritaModal: React.FC<BeritaModalProps> = ({
   );
 };
 
+export const LINK_ICON_OPTIONS: {
+  id: LinkTerkaitIkon;
+  label: string;
+  Icon: React.FC<{ className?: string }>;
+}[] = [
+  { id: 'auto', label: 'Otomatis', Icon: LayoutGrid },
+  { id: 'building', label: 'Instansi', Icon: Building2 },
+  { id: 'book', label: 'Belajar', Icon: BookOpen },
+  { id: 'clipboard', label: 'Ujian / Rapor', Icon: ClipboardCheck },
+  { id: 'graduation', label: 'Akademik', Icon: GraduationCap },
+  { id: 'file', label: 'Dokumen', Icon: FileText },
+  { id: 'users', label: 'Guru / Siswa', Icon: Users },
+  { id: 'globe', label: 'Website', Icon: Globe },
+  { id: 'share', label: 'Medsos', Icon: Share2 },
+  { id: 'message', label: 'Kontak', Icon: MessageCircle },
+  { id: 'award', label: 'Prestasi', Icon: Award },
+  { id: 'link', label: 'Tautan', Icon: Link2 },
+];
+
+export function resolveLinkIconComponent(
+  item: Pick<LinkTerkaitItem, 'ikon' | 'kategori' | 'url'>
+): React.FC<{ className?: string }> {
+  if (item.ikon && item.ikon !== 'auto') {
+    const found = LINK_ICON_OPTIONS.find((opt) => opt.id === item.ikon);
+    if (found) return found.Icon;
+  }
+  if (item.kategori === 'Pemerintah') return Building2;
+  if (item.kategori === 'Internal Sekolah') return BookOpen;
+  if (
+    item.url.includes('wa.me') ||
+    item.url.includes('whatsapp') ||
+    item.url.includes('instagram') ||
+    item.url.includes('youtube')
+  ) {
+    return Share2;
+  }
+  return Globe;
+}
+
 interface LinkTerkaitModalProps {
   isOpen: boolean;
   initialData: LinkTerkaitItem | null;
@@ -3119,7 +3170,11 @@ export const LinkTerkaitModal: React.FC<LinkTerkaitModalProps> = ({
   const [kategori, setKategori] = useState<LinkTerkaitKategori>('Pemerintah');
   const [url, setUrl] = useState('');
   const [keterangan, setKeterangan] = useState('');
+  const [ikon, setIkon] = useState<LinkTerkaitIkon>('auto');
+  const [ikonUrl, setIkonUrl] = useState('');
+  const [ikonError, setIkonError] = useState<string | null>(null);
   const [urlError, setUrlError] = useState<string | null>(null);
+  const iconFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (initialData) {
@@ -3127,16 +3182,62 @@ export const LinkTerkaitModal: React.FC<LinkTerkaitModalProps> = ({
       setKategori(initialData.kategori);
       setUrl(initialData.url);
       setKeterangan(initialData.keterangan || '');
+      setIkon(initialData.ikon || 'auto');
+      setIkonUrl(initialData.ikonUrl || '');
     } else {
       setJudul('');
       setKategori('Pemerintah');
       setUrl('');
       setKeterangan('');
+      setIkon('auto');
+      setIkonUrl('');
     }
+    setIkonError(null);
     setUrlError(null);
   }, [initialData, isOpen]);
 
   if (!isOpen) return null;
+
+  const handleIconFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setIkonError(null);
+
+    if (!file.type.startsWith('image/')) {
+      setIkonError('Pilih file gambar (PNG, JPG, WebP, atau SVG).');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target?.result;
+      if (typeof dataUrl !== 'string') return;
+      if (file.type === 'image/svg+xml' || file.size <= 40 * 1024) {
+        setIkonUrl(dataUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const size = 96;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, size, size);
+          setIkonUrl(canvas.toDataURL('image/png'));
+        } else {
+          setIkonUrl(dataUrl);
+        }
+      };
+      img.onerror = () => {
+        setIkonError('Gagal memproses file gambar ikon.');
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -3165,10 +3266,14 @@ export const LinkTerkaitModal: React.FC<LinkTerkaitModalProps> = ({
       try {
         new URL(normalizedUrl);
       } catch {
-        setUrlError('Format URL tidak valid. Contoh: https://dapo.kemendikdasmen.go.id');
+        setUrlError(
+          'Format URL tidak valid. Contoh: https://dapo.kemendikdasmen.go.id'
+        );
         return;
       }
     }
+
+    const cleanIkonUrl = ikonUrl.trim();
 
     onSave({
       id: initialData?.id ?? Date.now(),
@@ -3176,8 +3281,16 @@ export const LinkTerkaitModal: React.FC<LinkTerkaitModalProps> = ({
       kategori,
       url: normalizedUrl.slice(0, 512),
       keterangan: keterangan.trim().slice(0, 120),
+      ikon,
+      ...(cleanIkonUrl ? { ikonUrl: cleanIkonUrl } : {}),
     });
   };
+
+  const ActivePreviewIcon = resolveLinkIconComponent({
+    ikon,
+    kategori,
+    url: url.trim(),
+  });
 
   return (
     <div
@@ -3227,9 +3340,15 @@ export const LinkTerkaitModal: React.FC<LinkTerkaitModalProps> = ({
               }
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 outline-none"
             >
-              <option value="Pemerintah">Layanan Pemerintah (Dapodik, e-Rapor)</option>
-              <option value="Internal Sekolah">Aplikasi Belajar & Ujian Internal</option>
-              <option value="Media Sosial & Kontak">Media Sosial & Kontak Resmi</option>
+              <option value="Pemerintah">
+                Layanan Pemerintah (Dapodik, e-Rapor)
+              </option>
+              <option value="Internal Sekolah">
+                Aplikasi Belajar &amp; Ujian Internal
+              </option>
+              <option value="Media Sosial & Kontak">
+                Media Sosial &amp; Kontak Resmi
+              </option>
             </select>
           </div>
 
@@ -3254,6 +3373,98 @@ export const LinkTerkaitModal: React.FC<LinkTerkaitModalProps> = ({
                 {urlError}
               </p>
             )}
+          </div>
+
+          {/* Pilihan Ikon & Ikon Kustom */}
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 flex items-center justify-center overflow-hidden shrink-0">
+                  {ikonUrl ? (
+                    <img
+                      src={ikonUrl}
+                      alt="Pratinjau ikon"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <ActivePreviewIcon className="w-4 h-4" />
+                  )}
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                    Ikon Tautan
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {ikonUrl
+                      ? 'Menggunakan gambar ikon kustom'
+                      : `Pilihan: ${
+                          LINK_ICON_OPTIONS.find((o) => o.id === ikon)?.label ||
+                          'Otomatis'
+                        }`}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <input
+                  ref={iconFileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  onChange={handleIconFileChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => iconFileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-sky-500 transition-colors"
+                >
+                  <Upload className="w-3 h-3" />
+                  <span>Unggah</span>
+                </button>
+                {ikonUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setIkonUrl('')}
+                    className="px-2 py-1.5 rounded-lg text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30"
+                  >
+                    Hapus
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {ikonError && (
+              <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                {ikonError}
+              </p>
+            )}
+
+            <div className="grid grid-cols-6 gap-1.5">
+              {LINK_ICON_OPTIONS.map(({ id, label, Icon }) => {
+                const isSelected = !ikonUrl && ikon === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    title={label}
+                    onClick={() => {
+                      setIkonUrl('');
+                      setIkon(id);
+                    }}
+                    className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl border text-[10px] font-semibold transition-all ${
+                      isSelected
+                        ? 'bg-sky-600 border-sky-600 text-white shadow-sm'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-sky-400 hover:text-sky-600 dark:hover:text-sky-300'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate max-w-full leading-none">
+                      {label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div>

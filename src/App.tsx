@@ -48,9 +48,6 @@ import {
   Eye,
   Table,
   Link2,
-  Building2,
-  Globe,
-  Share2,
 } from 'lucide-react';
 import {
   TabId,
@@ -96,6 +93,7 @@ import {
   LogoSettingsModal,
   HeaderGradientColors,
   LinkTerkaitModal,
+  resolveLinkIconComponent,
 } from './components/Modals';
 import { BeritaEditorPage } from './components/BeritaEditorPage';
 import {
@@ -2336,16 +2334,7 @@ export default function App() {
                   filteredLinks.map((item) => {
                     const safeHref = getSafeHref(item.url);
                     const hostLabel = extractLinkHost(item.url);
-                    const CategoryIcon =
-                      item.kategori === 'Pemerintah'
-                        ? Building2
-                        : item.kategori === 'Internal Sekolah'
-                        ? BookOpen
-                        : item.url.includes('wa.me') ||
-                          item.url.includes('instagram') ||
-                          item.url.includes('youtube')
-                        ? Share2
-                        : Globe;
+                    const CategoryIcon = resolveLinkIconComponent(item);
                     const iconColorClass =
                       item.kategori === 'Pemerintah'
                         ? 'bg-sky-100/90 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300'
@@ -2371,9 +2360,17 @@ export default function App() {
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div
-                              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${iconColorClass}`}
+                              className={`w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden shrink-0 ${iconColorClass}`}
                             >
-                              <CategoryIcon className="w-4 h-4" />
+                              {item.ikonUrl ? (
+                                <img
+                                  src={item.ikonUrl}
+                                  alt={item.judul}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <CategoryIcon className="w-4 h-4" />
+                              )}
                             </div>
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-slate-900 dark:text-white truncate group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors duration-150">

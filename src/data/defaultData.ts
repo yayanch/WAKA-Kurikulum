@@ -93,12 +93,28 @@ export type LinkTerkaitKategori =
   | 'Internal Sekolah'
   | 'Media Sosial & Kontak';
 
+export type LinkTerkaitIkon =
+  | 'auto'
+  | 'globe'
+  | 'building'
+  | 'book'
+  | 'clipboard'
+  | 'graduation'
+  | 'file'
+  | 'users'
+  | 'share'
+  | 'message'
+  | 'award'
+  | 'link';
+
 export interface LinkTerkaitItem {
   id: number;
   judul: string;
   kategori: LinkTerkaitKategori;
   url: string;
   keterangan: string;
+  ikon?: LinkTerkaitIkon;
+  ikonUrl?: string;
 }
 
 export const STORAGE_KEYS = {
