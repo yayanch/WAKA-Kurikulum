@@ -539,6 +539,46 @@ export default function App() {
     ];
     return loadFromStorage(STORAGE_KEYS.VISITOR_LOG, fallback, true);
   });
+  const [onlineCount, setOnlineCount] = useState<number>(() => {
+    try {
+      const sessionId = Math.random().toString(36).substring(2);
+      const now = Date.now();
+      const raw = localStorage.getItem('smkn6_online_sessions');
+      let sessions: Array<{ id: string; lastSeen: number }> = raw ? JSON.parse(raw) : [];
+      sessions = sessions.filter(s => now - s.lastSeen < 120000);
+      if (!sessions.some(s => s.id === sessionId)) {
+        sessions.push({ id: sessionId, lastSeen: now });
+      }
+      localStorage.setItem('smkn6_online_sessions', JSON.stringify(sessions));
+      return Math.max(1, sessions.length);
+    } catch {
+      return 1;
+    }
+  });
+
+  useEffect(() => {
+    const sessionId = Math.random().toString(36).substring(2);
+    const interval = setInterval(() => {
+      try {
+        const now = Date.now();
+        const raw = localStorage.getItem('smkn6_online_sessions');
+        let sessions: Array<{ id: string; lastSeen: number }> = raw ? JSON.parse(raw) : [];
+        sessions = sessions.filter(s => now - s.lastSeen < 120000);
+        const existing = sessions.find(s => s.id === sessionId);
+        if (existing) {
+          existing.lastSeen = now;
+        } else {
+          sessions.push({ id: sessionId, lastSeen: now });
+        }
+        localStorage.setItem('smkn6_online_sessions', JSON.stringify(sessions));
+        setOnlineCount(Math.max(1, sessions.length));
+      } catch {
+        // fallback
+      }
+    }, 15000);
+    return () => clearInterval(interval);
+  }, []);
+
   const [heroSlideIndex, setHeroSlideIndex] = useState(0);
   const [isHeroSliderPaused, setIsHeroSliderPaused] = useState(false);
   const [heroBgAvgColor, setHeroBgAvgColor] = useState<RgbColor | null>(null);
@@ -1757,8 +1797,12 @@ export default function App() {
               </div>
             </a>
 
-            {/* Right Controls: Admin Login & Theme Toggle */}
+            {/* Right Controls: Online Visitors, Admin Login & Theme Toggle */}
             <div className="flex items-center gap-2 shrink-0">
+              <div className="hidden xs:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 border border-white/25 text-xs font-bold text-white shadow-sm">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>{onlineCount} online</span>
+              </div>
               {!authUser ? (
                 <button
                   type="button"
