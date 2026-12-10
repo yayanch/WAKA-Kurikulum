@@ -1833,16 +1833,18 @@ export default function App() {
                 </div>
               )}
 
-              <button
-                type="button"
-                id="btn-font-settings"
-                onClick={() => setFontModalOpen(true)}
-                title="Pengaturan Font & Ukuran Teks"
-                aria-label="Pengaturan Font & Ukuran Teks"
-                className="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white transition-all"
-              >
-                <Type className="w-4 h-4" />
-              </button>
+              {isAdminLoggedIn && (
+                <button
+                  type="button"
+                  id="btn-font-settings"
+                  onClick={() => setFontModalOpen(true)}
+                  title="Pengaturan Font & Ukuran Teks"
+                  aria-label="Pengaturan Font & Ukuran Teks"
+                  className="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white transition-all"
+                >
+                  <Type className="w-4 h-4" />
+                </button>
+              )}
 
               <button
                 type="button"
