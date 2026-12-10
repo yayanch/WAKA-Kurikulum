@@ -38,16 +38,14 @@ import {
   AlertCircle,
   Palette,
   X,
-  BookOpen,
-  ClipboardCheck,
-  Award,
-  GraduationCap,
   Newspaper,
   User,
   Image as ImageIcon,
   Eye,
   Table,
   Link2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import {
   TabId,
@@ -239,128 +237,6 @@ function resolveEditArticleIdFromUrl(): number | 'new' | null {
   return null;
 }
 
-const INDONESIAN_MONTH_MAP: Record<string, number> = {
-  jan: 0,
-  januari: 0,
-  feb: 1,
-  februari: 1,
-  peb: 1,
-  pebruari: 1,
-  mar: 2,
-  maret: 2,
-  apr: 3,
-  april: 3,
-  mei: 4,
-  jun: 5,
-  juni: 5,
-  jul: 6,
-  juli: 6,
-  agu: 7,
-  ags: 7,
-  agust: 7,
-  agustus: 7,
-  sep: 8,
-  sept: 8,
-  september: 8,
-  okt: 9,
-  oktober: 9,
-  nov: 10,
-  nop: 10,
-  november: 10,
-  des: 11,
-  desember: 11,
-};
-
-function parseKalenderDateRange(
-  tanggalRaw: string
-): { start: Date; end: Date } | null {
-  const text = (tanggalRaw || '').trim().toLowerCase();
-  if (!text) return null;
-
-  // Pattern 1: "21 Des 2026 - 03 Jan 2027"
-  const crossYearMatch = text.match(
-    /(\d{1,2})\s+([a-z]+)\s+(\d{4})\s*(?:[-–]|s\/d|sd)\s*(\d{1,2})\s+([a-z]+)\s+(\d{4})/
-  );
-  if (crossYearMatch) {
-    const d1 = Number(crossYearMatch[1]);
-    const m1 = INDONESIAN_MONTH_MAP[crossYearMatch[2]];
-    const y1 = Number(crossYearMatch[3]);
-    const d2 = Number(crossYearMatch[4]);
-    const m2 = INDONESIAN_MONTH_MAP[crossYearMatch[5]];
-    const y2 = Number(crossYearMatch[6]);
-    if (m1 !== undefined && m2 !== undefined) {
-      return {
-        start: new Date(y1, m1, d1, 0, 0, 0, 0),
-        end: new Date(y2, m2, d2, 23, 59, 59, 999),
-      };
-    }
-  }
-
-  // Pattern 2: "28 Agu - 02 Sep 2026"
-  const crossMonthMatch = text.match(
-    /(\d{1,2})\s+([a-z]+)\s*(?:[-–]|s\/d|sd)\s*(\d{1,2})\s+([a-z]+)\s+(\d{4})/
-  );
-  if (crossMonthMatch) {
-    const d1 = Number(crossMonthMatch[1]);
-    const m1 = INDONESIAN_MONTH_MAP[crossMonthMatch[2]];
-    const d2 = Number(crossMonthMatch[3]);
-    const m2 = INDONESIAN_MONTH_MAP[crossMonthMatch[4]];
-    const y2 = Number(crossMonthMatch[5]);
-    if (m1 !== undefined && m2 !== undefined) {
-      const y1 = m1 > m2 ? y2 - 1 : y2;
-      return {
-        start: new Date(y1, m1, d1, 0, 0, 0, 0),
-        end: new Date(y2, m2, d2, 23, 59, 59, 999),
-      };
-    }
-  }
-
-  // Pattern 3: "07 - 12 Des 2026"
-  const sameMonthRangeMatch = text.match(
-    /(\d{1,2})\s*(?:[-–]|s\/d|sd)\s*(\d{1,2})\s+([a-z]+)\s+(\d{4})/
-  );
-  if (sameMonthRangeMatch) {
-    const d1 = Number(sameMonthRangeMatch[1]);
-    const d2 = Number(sameMonthRangeMatch[2]);
-    const m = INDONESIAN_MONTH_MAP[sameMonthRangeMatch[3]];
-    const y = Number(sameMonthRangeMatch[4]);
-    if (m !== undefined) {
-      return {
-        start: new Date(y, m, d1, 0, 0, 0, 0),
-        end: new Date(y, m, d2, 23, 59, 59, 999),
-      };
-    }
-  }
-
-  // Pattern 4: "20 Juli 2026"
-  const singleDateMatch = text.match(/(\d{1,2})\s+([a-z]+)\s+(\d{4})/);
-  if (singleDateMatch) {
-    const d = Number(singleDateMatch[1]);
-    const m = INDONESIAN_MONTH_MAP[singleDateMatch[2]];
-    const y = Number(singleDateMatch[3]);
-    if (m !== undefined) {
-      return {
-        start: new Date(y, m, d, 0, 0, 0, 0),
-        end: new Date(y, m, d, 23, 59, 59, 999),
-      };
-    }
-  }
-
-  // Pattern 5: ISO "2026-12-07"
-  const isoMatch = text.match(/(\d{4})-(\d{2})-(\d{2})/);
-  if (isoMatch) {
-    const y = Number(isoMatch[1]);
-    const m = Number(isoMatch[2]) - 1;
-    const d = Number(isoMatch[3]);
-    return {
-      start: new Date(y, m, d, 0, 0, 0, 0),
-      end: new Date(y, m, d, 23, 59, 59, 999),
-    };
-  }
-
-  return null;
-}
-
 export default function App() {
   const [currentActiveTab, setCurrentActiveTab] = useState<TabId>(() =>
     resolveTabFromUrl()
@@ -370,7 +246,9 @@ export default function App() {
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState<boolean>(() => {
     return localStorage.getItem(STORAGE_KEYS.ADMIN) === 'true';
   });
-  const [showDesktopNav, setShowDesktopNav] = useState<boolean>(false);
+  const [showDesktopNav, setShowDesktopNav] = useState<boolean>(
+    () => resolveTabFromUrl() !== 'beranda'
+  );
 
   // Global Tahun Ajaran & Semester Context
   const [globalTahunAjaran, setGlobalTahunAjaran] = useState('2026/2027');
@@ -557,6 +435,8 @@ export default function App() {
   const [pendingDeleteLinkId, setPendingDeleteLinkId] = useState<number | null>(
     null
   );
+  const [heroSlideIndex, setHeroSlideIndex] = useState(0);
+  const [isHeroSliderPaused, setIsHeroSliderPaused] = useState(false);
   const [heroBgAvgColor, setHeroBgAvgColor] = useState<RgbColor | null>(null);
 
   // Google Drive Live File Fetch State (access token stored in memory only)
@@ -592,12 +472,14 @@ export default function App() {
     }, 2800);
   };
 
-  // Exact Scroll & Resize Listener for Desktop Nav Visibility
+  // Exact Scroll & Resize Listener for Sticky Nav Visibility
   useEffect(() => {
     const updateDesktopNavVisibility = () => {
       const isDesktopScreen = window.innerWidth >= 1024;
       const isScrolledDown = window.scrollY > 60;
-      setShowDesktopNav(isDesktopScreen && isScrolledDown);
+      setShowDesktopNav(
+        currentActiveTab !== 'beranda' || (isDesktopScreen && isScrolledDown)
+      );
     };
 
     updateDesktopNavVisibility();
@@ -611,7 +493,7 @@ export default function App() {
       window.removeEventListener('scroll', updateDesktopNavVisibility);
       window.removeEventListener('resize', updateDesktopNavVisibility);
     };
-  }, []);
+  }, [currentActiveTab]);
 
   // Sync Dark Mode with HTML root
   useEffect(() => {
@@ -1688,80 +1570,24 @@ export default function App() {
     Libur: 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300',
   };
 
-  const heroKalenderInfo = (() => {
-    const now = new Date();
-    const todayFormatted = new Intl.DateTimeFormat('id-ID', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }).format(now);
+  const heroBeritaSlides = beritaData.slice(0, 6);
+  const activeHeroSlideIdx =
+    heroBeritaSlides.length > 0 ? heroSlideIndex % heroBeritaSlides.length : 0;
+  const activeHeroSlide = heroBeritaSlides[activeHeroSlideIdx] || null;
 
-    const parsedItems = kalenderAkademikData.map((item) => ({
-      item,
-      range: parseKalenderDateRange(item.tanggal),
-    }));
-
-    const ongoing = parsedItems.filter(
-      (entry) =>
-        entry.range && now >= entry.range.start && now <= entry.range.end
-    );
-
-    const upcoming = parsedItems
-      .filter((entry) => entry.range && entry.range.start > now)
-      .sort(
-        (a, b) =>
-          (a.range?.start.getTime() || 0) - (b.range?.start.getTime() || 0)
-      );
-
-    const recent = parsedItems
-      .filter((entry) => entry.range && entry.range.end < now)
-      .sort(
-        (a, b) => (b.range?.end.getTime() || 0) - (a.range?.end.getTime() || 0)
-      );
-
-    if (ongoing.length > 0) {
-      return {
-        activeItem: ongoing[0].item,
-        statusLabel: 'SEDANG BERLANGSUNG',
-        isOngoing: true,
-        additionalOngoing: ongoing.slice(1).map((e) => e.item),
-        nextItem: upcoming[0]?.item || null,
-        todayFormatted,
-      };
+  useEffect(() => {
+    if (
+      currentActiveTab !== 'beranda' ||
+      isHeroSliderPaused ||
+      heroBeritaSlides.length <= 1
+    ) {
+      return;
     }
-
-    if (upcoming.length > 0) {
-      return {
-        activeItem: upcoming[0].item,
-        statusLabel: 'AGENDA TERDEKAT',
-        isOngoing: false,
-        additionalOngoing: [] as KalenderItem[],
-        nextItem: upcoming[1]?.item || null,
-        todayFormatted,
-      };
-    }
-
-    if (recent.length > 0) {
-      return {
-        activeItem: recent[0].item,
-        statusLabel: 'AGENDA AKADEMIK TERKINI',
-        isOngoing: false,
-        additionalOngoing: [] as KalenderItem[],
-        nextItem: recent[1]?.item || null,
-        todayFormatted,
-      };
-    }
-
-    return {
-      activeItem: kalenderAkademikData[0] || null,
-      statusLabel: 'AGENDA KALENDER AKADEMIK',
-      isOngoing: false,
-      additionalOngoing: [] as KalenderItem[],
-      nextItem: kalenderAkademikData[1] || null,
-      todayFormatted,
-    };
-  })();
+    const timer = window.setInterval(() => {
+      setHeroSlideIndex((prev) => (prev + 1) % heroBeritaSlides.length);
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [currentActiveTab, isHeroSliderPaused, heroBeritaSlides.length]);
 
   return (
     <div className="bg-slate-50 text-slate-800 dark:bg-navy-950 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col">
@@ -1871,13 +1697,13 @@ export default function App() {
             </div>
           </div>
 
-          {/* Bar Navigasi Desktop (Tersembunyi sebelum di-scroll ke bawah) */}
+          {/* Bar Navigasi Sticky (Selalu tampil di selain Beranda, dan muncul saat scroll di Beranda) */}
           <nav
             id="desktop-nav"
-            className={`items-center gap-1.5 overflow-hidden transition-all duration-300 ${
+            className={`items-center gap-1.5 transition-all duration-300 ${
               showDesktopNav
-                ? 'flex max-h-20 opacity-100 pb-3 pt-1'
-                : 'hidden max-h-0 opacity-0 pointer-events-none py-0'
+                ? 'flex overflow-x-auto max-h-20 opacity-100 pb-3 pt-1'
+                : 'hidden overflow-hidden max-h-0 opacity-0 pointer-events-none py-0'
             }`}
           >
             {navItems.map((item) => {
@@ -1892,13 +1718,13 @@ export default function App() {
                     e.preventDefault();
                     switchTab(item.id);
                   }}
-                  className={`nav-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs transition-all ${
+                  className={`nav-btn inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs whitespace-nowrap shrink-0 transition-all ${
                     isTarget
                       ? 'nav-active text-white font-semibold'
                       : 'text-blue-100 font-medium hover:bg-white/15 hover:text-white'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-4 h-4 shrink-0" />
                   {item.label}
                 </a>
               );
@@ -1953,293 +1779,308 @@ export default function App() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             <div className="lg:col-span-8 flex">
               {(() => {
-                const isHeroLight = isHeroBackgroundLight(
-                  heroGradient,
-                  heroBgAvgColor
-                );
+                const hasArticleImage = Boolean(activeHeroSlide?.gambar);
+                const isHeroLight = hasArticleImage
+                  ? false
+                  : isHeroBackgroundLight(heroGradient, heroBgAvgColor);
                 const opacityVal =
                   typeof heroGradient.opacity === 'number'
                     ? heroGradient.opacity
                     : 78;
                 const alphaEdge = Math.max(0, Math.min(0.95, opacityVal / 100));
                 const alphaMid = Math.max(0, alphaEdge - 0.06);
+                const slideBgUrl = activeHeroSlide?.gambar || heroBgUrl;
+
+                const goToPrevSlide = () => {
+                  if (heroBeritaSlides.length <= 1) return;
+                  setHeroSlideIndex(
+                    (prev) =>
+                      (prev - 1 + heroBeritaSlides.length) %
+                      heroBeritaSlides.length
+                  );
+                };
+
+                const goToNextSlide = () => {
+                  if (heroBeritaSlides.length <= 1) return;
+                  setHeroSlideIndex(
+                    (prev) => (prev + 1) % heroBeritaSlides.length
+                  );
+                };
 
                 return (
                   <div
-                    className={`w-full relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-xl border-0 transition-colors duration-300 flex flex-col justify-center ${
+                    role="region"
+                    aria-roledescription="carousel"
+                    aria-label="Slider Berita Utama"
+                    tabIndex={0}
+                    onMouseEnter={() => setIsHeroSliderPaused(true)}
+                    onMouseLeave={() => setIsHeroSliderPaused(false)}
+                    onFocus={() => setIsHeroSliderPaused(true)}
+                    onBlur={() => setIsHeroSliderPaused(false)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowLeft') goToPrevSlide();
+                      if (e.key === 'ArrowRight') goToNextSlide();
+                    }}
+                    className={`w-full min-h-[290px] sm:min-h-[330px] relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-xl border-0 transition-colors duration-300 flex flex-col justify-between gap-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                       isHeroLight ? 'text-slate-900' : 'text-white'
                     }`}
                   >
-                    {/* Layer 1: Latar Belakang Gambar Hero */}
+                    {/* Layer 1: Gambar Sampul Berita atau Latar Belakang Hero */}
                     <div
                       aria-hidden="true"
                       className="absolute inset-0 bg-cover bg-center transition-all duration-500"
                       style={{
-                        backgroundImage: heroBgUrl
-                          ? `url("${heroBgUrl}")`
+                        backgroundImage: slideBgUrl
+                          ? `url("${slideBgUrl}")`
                           : undefined,
                       }}
                     />
 
-                    {/* Layer 2: Double Background Gradien Overlay Dinamis */}
+                    {/* Layer 2: Scrim / Gradien Overlay */}
                     <div
                       aria-hidden="true"
-                      className="absolute inset-0 backdrop-blur-[1px] transition-all duration-500"
+                      className="absolute inset-0 transition-all duration-500"
                       style={{
-                        backgroundImage: `linear-gradient(to bottom right, ${hexToRgba(heroGradient.from, alphaEdge, DEFAULT_HERO_GRADIENT.from)}, ${hexToRgba(heroGradient.via, alphaMid, DEFAULT_HERO_GRADIENT.via)}, ${hexToRgba(heroGradient.to, alphaEdge, DEFAULT_HERO_GRADIENT.to)})`,
+                        backgroundImage: hasArticleImage
+                          ? 'linear-gradient(to right, rgba(9, 18, 33, 0.92), rgba(9, 18, 33, 0.72), rgba(9, 18, 33, 0.35))'
+                          : `linear-gradient(to bottom right, ${hexToRgba(heroGradient.from, alphaEdge, DEFAULT_HERO_GRADIENT.from)}, ${hexToRgba(heroGradient.via, alphaMid, DEFAULT_HERO_GRADIENT.via)}, ${hexToRgba(heroGradient.to, alphaEdge, DEFAULT_HERO_GRADIENT.to)})`,
                       }}
                     />
 
-                    {/* Tombol Pengaturan Cepat Hero (Khusus Admin) */}
-                    {isAdminLoggedIn && (
-                      <button
-                        type="button"
-                        onClick={() => setLogoModalOpen(true)}
-                        title="Edit Background & Gradien Hero"
-                        className={`no-print absolute top-3.5 right-3.5 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl backdrop-blur-md text-[11px] font-bold shadow-sm transition-all ${
-                          isHeroLight
-                            ? 'bg-slate-900/10 hover:bg-slate-900/20 text-slate-900'
-                            : 'bg-white/15 hover:bg-white/25 text-white'
-                        }`}
+                    {/* Watermark Berita (Ditampilkan saat slide belum memiliki gambar sampul) */}
+                    {!hasArticleImage && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none select-none absolute -right-4 sm:right-8 top-1/2 -translate-y-1/2 flex items-center justify-center z-0"
                       >
-                        <Palette className="w-3.5 h-3.5" />
-                        <span>Atur Hero</span>
-                      </button>
+                        <div className="relative flex items-center justify-center">
+                          <div
+                            className={`absolute w-44 h-44 sm:w-64 sm:h-64 rounded-full border ${
+                              isHeroLight
+                                ? 'border-slate-900/[0.08]'
+                                : 'border-white/[0.06]'
+                            }`}
+                          />
+                          <div
+                            className={`absolute w-32 h-32 sm:w-48 sm:h-48 rounded-full border border-dashed ${
+                              isHeroLight
+                                ? 'border-slate-900/[0.10]'
+                                : 'border-white/[0.08]'
+                            }`}
+                          />
+                          <Newspaper
+                            strokeWidth={1.35}
+                            className={`w-36 h-36 sm:w-48 sm:h-48 lg:w-56 lg:h-56 -rotate-12 ${
+                              isHeroLight
+                                ? 'text-slate-900/[0.08] sm:text-slate-900/[0.11]'
+                                : 'text-white/[0.09] sm:text-white/[0.12]'
+                            }`}
+                          />
+                        </div>
+                      </div>
                     )}
 
-                    {/* Watermark Sesuai Kegiatan yang Berlangsung (Bagian Kanan) */}
-                    {(() => {
-                      const active = heroKalenderInfo.activeItem;
-                      const agendaLower = (active?.agenda || '').toLowerCase();
-                      const kategori = active?.kategori;
-
-                      let WatermarkIcon = CalendarDays;
-                      if (active) {
-                        if (kategori === 'Libur' || agendaLower.includes('libur')) {
-                          WatermarkIcon = Sun;
-                        } else if (
-                          kategori === 'Rapor' ||
-                          agendaLower.includes('rapor') ||
-                          agendaLower.includes('ukk') ||
-                          agendaLower.includes('kompetensi')
-                        ) {
-                          WatermarkIcon = Award;
-                        } else if (
-                          kategori === 'Penilaian' ||
-                          agendaLower.includes('sas') ||
-                          agendaLower.includes('sts') ||
-                          agendaLower.includes('sat') ||
-                          agendaLower.includes('ujian') ||
-                          agendaLower.includes('sumatif') ||
-                          agendaLower.includes('asesmen')
-                        ) {
-                          WatermarkIcon = ClipboardCheck;
-                        } else if (
-                          agendaLower.includes('mpls') ||
-                          agendaLower.includes('pengenalan') ||
-                          agendaLower.includes('pkl') ||
-                          agendaLower.includes('pembekalan')
-                        ) {
-                          WatermarkIcon = GraduationCap;
-                        } else {
-                          WatermarkIcon = BookOpen;
-                        }
-                      }
-
-                      return (
+                    {/* Baris Atas: Metadata Berita & Aksi Cepat Admin */}
+                    <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
+                      {activeHeroSlide ? (
                         <div
-                          aria-hidden="true"
-                          className="pointer-events-none select-none absolute -right-4 sm:right-8 top-1/2 -translate-y-1/2 flex items-center justify-center z-0"
+                          className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs font-bold ${
+                            isHeroLight ? 'text-slate-800' : 'text-sky-200'
+                          }`}
                         >
-                          <div className="relative flex items-center justify-center">
-                            <div
-                              className={`absolute w-44 h-44 sm:w-64 sm:h-64 rounded-full border ${
-                                isHeroLight
-                                  ? 'border-slate-900/[0.08]'
-                                  : 'border-white/[0.06]'
-                              }`}
-                            />
-                            <div
-                              className={`absolute w-32 h-32 sm:w-48 sm:h-48 rounded-full border border-dashed ${
-                                isHeroLight
-                                  ? 'border-slate-900/[0.10]'
-                                  : 'border-white/[0.08]'
-                              }`}
-                            />
-                            <WatermarkIcon
-                              strokeWidth={1.35}
-                              className={`w-36 h-36 sm:w-48 sm:h-48 lg:w-56 lg:h-56 -rotate-12 ${
-                                isHeroLight
-                                  ? 'text-slate-900/[0.08] sm:text-slate-900/[0.11]'
-                                  : 'text-white/[0.09] sm:text-white/[0.12]'
-                              }`}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                    <div className="relative z-10">
-                      {/* Main Hero Ongoing Academic Activity */}
-                      <div className="space-y-3.5 max-w-2xl">
-                        <div className="flex flex-wrap items-center gap-2">
                           <span
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold tracking-wide shadow-sm ${
-                              heroKalenderInfo.isOngoing
-                                ? 'bg-emerald-400 text-navy-950'
-                                : 'bg-amber-400 text-navy-950'
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${
+                              isHeroLight
+                                ? 'bg-slate-900/10 text-slate-950'
+                                : 'bg-sky-500/25 text-sky-100 border border-sky-300/30'
                             }`}
                           >
-                            <span
-                              className={`w-2 h-2 rounded-full ${
-                                heroKalenderInfo.isOngoing
-                                  ? 'bg-navy-950 animate-ping'
-                                  : 'bg-navy-950'
-                              }`}
-                            />
-                            {heroKalenderInfo.statusLabel}
+                            {activeHeroSlide.kategori}
                           </span>
-
-                          {heroKalenderInfo.activeItem && (
-                            <>
-                              <span
-                                className={`px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-bold border ${
-                                  isHeroLight
-                                    ? 'bg-slate-900/10 border-slate-900/15 text-slate-900'
-                                    : 'bg-white/15 border-white/20 text-sky-100'
-                                }`}
-                              >
-                                Kategori: {heroKalenderInfo.activeItem.kategori}
-                              </span>
-                              <span
-                                className={`px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold border ${
-                                  isHeroLight
-                                    ? 'bg-slate-900/5 border-slate-900/10 text-slate-800'
-                                    : 'bg-white/10 border-white/15 text-blue-100'
-                                }`}
-                              >
-                                Semester {heroKalenderInfo.activeItem.semester} • TA{' '}
-                                {globalTahunAjaran}
-                              </span>
-                            </>
-                          )}
+                          <span aria-hidden="true">·</span>
+                          <span>{activeHeroSlide.tanggal}</span>
+                          <span aria-hidden="true" className="hidden sm:inline">
+                            ·
+                          </span>
+                          <span className="hidden sm:inline truncate max-w-[200px]">
+                            {activeHeroSlide.penulis}
+                          </span>
                         </div>
+                      ) : (
+                        <span
+                          className={`text-xs font-bold ${
+                            isHeroLight ? 'text-slate-800' : 'text-sky-200'
+                          }`}
+                        >
+                          Berita &amp; Pengumuman
+                        </span>
+                      )}
 
-                        {heroKalenderInfo.activeItem ? (
-                          <>
-                            <h2
-                              className={`text-xl sm:text-3xl font-extrabold tracking-tight leading-snug ${
-                                isHeroLight ? 'text-slate-950' : 'text-white'
-                              }`}
-                            >
-                              {heroKalenderInfo.activeItem.agenda}
-                            </h2>
-                            <p
-                              className={`text-xs sm:text-sm leading-relaxed ${
-                                isHeroLight ? 'text-slate-800' : 'text-blue-100/95'
-                              }`}
-                            >
-                              {heroKalenderInfo.activeItem.keterangan}
-                            </p>
-                            <div className="pt-1 flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
-                              <div
-                                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border font-bold shadow-sm ${
-                                  isHeroLight
-                                    ? 'bg-slate-900/10 border-slate-900/15 text-slate-900'
-                                    : 'bg-white/15 border-white/25 text-white'
-                                }`}
-                              >
-                                <CalendarDays
-                                  className={`w-4 h-4 shrink-0 ${
-                                    isHeroLight
-                                      ? 'text-amber-600'
-                                      : 'text-amber-300'
-                                  }`}
-                                />
-                                <span>{heroKalenderInfo.activeItem.tanggal}</span>
-                              </div>
-                              <div
-                                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium ${
-                                  isHeroLight
-                                    ? 'bg-white/55 border-slate-900/10 text-slate-800'
-                                    : 'bg-navy-950/40 border-white/10 text-blue-100'
-                                }`}
-                              >
-                                <Clock
-                                  className={`w-3.5 h-3.5 shrink-0 ${
-                                    isHeroLight ? 'text-sky-700' : 'text-sky-300'
-                                  }`}
-                                />
-                                <span>
-                                  Hari ini: {heroKalenderInfo.todayFormatted}
-                                </span>
-                              </div>
-                            </div>
+                      {isAdminLoggedIn && (
+                        <div className="no-print flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openBeritaEditor(null)}
+                            title="Tambah Berita Baru"
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl backdrop-blur-md text-[11px] font-bold shadow-sm transition-all ${
+                              isHeroLight
+                                ? 'bg-slate-900/10 hover:bg-slate-900/20 text-slate-900'
+                                : 'bg-white/15 hover:bg-white/25 text-white'
+                            }`}
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Berita</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setLogoModalOpen(true)}
+                            title="Edit Background & Gradien Hero"
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl backdrop-blur-md text-[11px] font-bold shadow-sm transition-all ${
+                              isHeroLight
+                                ? 'bg-slate-900/10 hover:bg-slate-900/20 text-slate-900'
+                                : 'bg-white/15 hover:bg-white/25 text-white'
+                            }`}
+                          >
+                            <Palette className="w-3.5 h-3.5" />
+                            <span>Atur Hero</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
 
-                            {heroKalenderInfo.additionalOngoing.length > 0 && (
-                              <div className="pt-2 space-y-1.5">
-                                <p
-                                  className={`text-[11px] font-bold uppercase tracking-wider ${
-                                    isHeroLight ? 'text-slate-800' : 'text-sky-200'
-                                  }`}
-                                >
-                                  Kegiatan Lain yang Berlangsung Bersamaan:
-                                </p>
-                                <div className="flex flex-wrap gap-2">
-                                  {heroKalenderInfo.additionalOngoing.map(
-                                    (extra, idx) => (
-                                      <div
-                                        key={idx}
-                                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold ${
-                                          isHeroLight
-                                            ? 'bg-slate-900/10 border-slate-900/15 text-slate-900'
-                                            : 'bg-white/10 border-white/15 text-white'
-                                        }`}
-                                      >
-                                        <span
-                                          className={`w-1.5 h-1.5 rounded-full ${
-                                            isHeroLight
-                                              ? 'bg-emerald-600'
-                                              : 'bg-emerald-300'
-                                          }`}
-                                        />
-                                        <span>{extra.agenda}</span>
-                                        <span
-                                          className={`text-[11px] ${
-                                            isHeroLight
-                                              ? 'text-slate-700'
-                                              : 'text-blue-200'
-                                          }`}
-                                        >
-                                          ({extra.tanggal})
-                                        </span>
-                                      </div>
-                                    )
-                                  )}
-                                </div>
-                              </div>
-                            )}
-                          </>
-                        ) : (
-                          <>
-                            <h2
-                              className={`text-xl sm:text-3xl font-extrabold tracking-tight ${
-                                isHeroLight ? 'text-slate-950' : 'text-white'
-                              }`}
-                            >
-                              Kalender Akademik SMKN 6 Garut
-                            </h2>
-                            <p
-                              className={`text-xs sm:text-sm ${
-                                isHeroLight ? 'text-slate-800' : 'text-blue-100'
-                              }`}
-                            >
-                              Belum ada agenda kalender akademik yang tercatat.
-                              Tambahkan agenda melalui menu Kalender Akademik.
-                            </p>
-                          </>
+                    {/* Konten Slide Berita Aktif */}
+                    <div className="relative z-10 max-w-2xl space-y-2.5">
+                      {activeHeroSlide ? (
+                        <>
+                          <h2
+                            onClick={() => openBeritaArticle(activeHeroSlide.id)}
+                            className={`cursor-pointer text-xl sm:text-3xl font-extrabold tracking-tight leading-snug line-clamp-2 hover:underline decoration-2 underline-offset-4 ${
+                              isHeroLight ? 'text-slate-950' : 'text-white'
+                            }`}
+                          >
+                            {activeHeroSlide.judul}
+                          </h2>
+                          <p
+                            className={`text-xs sm:text-sm leading-relaxed line-clamp-2 sm:line-clamp-3 ${
+                              isHeroLight
+                                ? 'text-slate-800'
+                                : 'text-blue-100/95'
+                            }`}
+                          >
+                            {activeHeroSlide.ringkasan}
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <h2
+                            className={`text-xl sm:text-3xl font-extrabold tracking-tight ${
+                              isHeroLight ? 'text-slate-950' : 'text-white'
+                            }`}
+                          >
+                            Berita &amp; Pengumuman SMKN 6 Garut
+                          </h2>
+                          <p
+                            className={`text-xs sm:text-sm ${
+                              isHeroLight ? 'text-slate-800' : 'text-blue-100'
+                            }`}
+                          >
+                            Belum ada berita yang dipublikasikan. Tambahkan
+                            artikel melalui menu Berita atau tombol + Berita.
+                          </p>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Baris Bawah: Tombol Baca & Navigasi Slider */}
+                    <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {activeHeroSlide && (
+                          <button
+                            type="button"
+                            onClick={() => openBeritaArticle(activeHeroSlide.id)}
+                            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all ${
+                              isHeroLight
+                                ? 'bg-slate-900 hover:bg-slate-800 text-white'
+                                : 'bg-white hover:bg-blue-50 text-blue-900'
+                            }`}
+                          >
+                            <span>Baca Selengkapnya</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </button>
                         )}
+                        <a
+                          href={TAB_PATHS.berita}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            switchTab('berita');
+                          }}
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${
+                            isHeroLight
+                              ? 'bg-slate-900/5 hover:bg-slate-900/10 border-slate-900/15 text-slate-900'
+                              : 'bg-white/10 hover:bg-white/20 border-white/20 text-white'
+                          }`}
+                        >
+                          <span>Semua Berita</span>
+                        </a>
                       </div>
+
+                      {heroBeritaSlides.length > 1 && (
+                        <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5 mr-1">
+                            {heroBeritaSlides.map((slide, idx) => {
+                              const isCurrent = idx === activeHeroSlideIdx;
+                              return (
+                                <button
+                                  key={slide.id}
+                                  type="button"
+                                  aria-label={`Pilih slide berita ${idx + 1}: ${slide.judul}`}
+                                  onClick={() => setHeroSlideIndex(idx)}
+                                  className={`h-2 rounded-full transition-all duration-200 ${
+                                    isCurrent
+                                      ? isHeroLight
+                                        ? 'w-6 bg-slate-900'
+                                        : 'w-6 bg-white'
+                                      : isHeroLight
+                                      ? 'w-2 bg-slate-900/30 hover:bg-slate-900/50'
+                                      : 'w-2 bg-white/40 hover:bg-white/70'
+                                  }`}
+                                />
+                              );
+                            })}
+                          </div>
+                          <span
+                            className={`text-[11px] font-bold tabular-nums mr-1 hidden sm:inline ${
+                              isHeroLight ? 'text-slate-700' : 'text-blue-100'
+                            }`}
+                          >
+                            {activeHeroSlideIdx + 1}/{heroBeritaSlides.length}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label="Berita sebelumnya"
+                            onClick={goToPrevSlide}
+                            className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-colors ${
+                              isHeroLight
+                                ? 'bg-slate-900/10 hover:bg-slate-900/20 border-slate-900/15 text-slate-900'
+                                : 'bg-white/15 hover:bg-white/25 border-white/20 text-white'
+                            }`}
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Berita berikutnya"
+                            onClick={goToNextSlide}
+                            className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-colors ${
+                              isHeroLight
+                                ? 'bg-slate-900/10 hover:bg-slate-900/20 border-slate-900/15 text-slate-900'
+                                : 'bg-white/15 hover:bg-white/25 border-white/20 text-white'
+                            }`}
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
