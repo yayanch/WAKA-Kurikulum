@@ -1427,6 +1427,7 @@ export const WaliKelasModal: React.FC<WaliKelasModalProps> = ({
 
 interface DriveFolderModalProps {
   isOpen: boolean;
+  variant?: 'nilai' | 'lainnya';
   initialData: DriveFolderItem | null;
   onClose: () => void;
   onSave: (item: DriveFolderItem) => void;
@@ -1434,12 +1435,16 @@ interface DriveFolderModalProps {
 
 export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
   isOpen,
+  variant = 'nilai',
   initialData,
   onClose,
   onSave,
 }) => {
+  const isLainnya = variant === 'lainnya';
+  const defaultJenis = isLainnya ? 'Umum' : 'SAS';
+
   const [judul, setJudul] = useState('');
-  const [jenis, setJenis] = useState<DriveFolderItem['jenis']>('SAS');
+  const [jenis, setJenis] = useState<string>(defaultJenis);
   const [tahun, setTahun] = useState('TA 2026/2027');
   const [semester, setSemester] = useState<'Ganjil' | 'Genap'>('Ganjil');
   const [url, setUrl] = useState('');
@@ -1458,7 +1463,7 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
     setFetchedFiles(null);
     if (initialData) {
       setJudul(initialData.judul);
-      setJenis(initialData.jenis);
+      setJenis(initialData.jenis || defaultJenis);
       setTahun(initialData.tahun);
       setSemester(initialData.semester || 'Ganjil');
       setUrl(initialData.url);
@@ -1466,14 +1471,14 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
       setKeterangan(initialData.keterangan);
     } else {
       setJudul('');
-      setJenis('SAS');
+      setJenis(defaultJenis);
       setTahun('TA 2026/2027');
       setSemester('Ganjil');
       setUrl('');
       setFilesText('');
       setKeterangan('');
     }
-  }, [initialData, isOpen]);
+  }, [initialData, isOpen, defaultJenis]);
 
   if (!isOpen) return null;
 
@@ -1580,13 +1585,17 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
 
   return (
     <div
-      id="drive-folder-modal"
+      id={isLainnya ? 'lainnya-folder-modal' : 'drive-folder-modal'}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm no-print"
     >
       <div className="bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
         <div className="px-5 py-4 bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white flex items-center justify-between">
           <h3 className="text-base font-bold">
-            {initialData
+            {isLainnya
+              ? initialData
+                ? 'Edit Folder Google Drive Lain-lain'
+                : 'Tambah Folder Google Drive Lain-lain'
+              : initialData
               ? 'Edit Folder Google Drive Hasil Ujian'
               : 'Tambah Folder Google Drive Hasil Ujian'}
           </h3>
@@ -1601,7 +1610,7 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Judul Folder Ujian
+              {isLainnya ? 'Judul Folder' : 'Judul Folder Ujian'}
             </label>
             <input
               type="text"
@@ -1609,28 +1618,42 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
               maxLength={256}
               value={judul}
               onChange={(e) => setJudul(e.target.value)}
-              placeholder="Contoh: Hasil SAS Ganjil Kelas XI & XII TKJ"
+              placeholder={
+                isLainnya
+                  ? 'Contoh: Dokumentasi Kegiatan & Arsip Sekolah'
+                  : 'Contoh: Hasil SAS Ganjil Kelas XI & XII TKJ'
+              }
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Jenis Ujian
+                {isLainnya ? 'Kategori' : 'Jenis Ujian'}
               </label>
               <select
                 value={jenis}
-                onChange={(e) =>
-                  setJenis(e.target.value as DriveFolderItem['jenis'])
-                }
+                onChange={(e) => setJenis(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-sky-500 outline-none"
               >
-                <option value="SAS">SAS (Sumatif Akhir Semester)</option>
-                <option value="STS">STS (Sumatif Tengah Semester)</option>
-                <option value="UKK">UKK (Uji Kompetensi Keahlian)</option>
-                <option value="ABM">ABM (Asesmen Bakat Minat)</option>
-                <option value="TKA">TKA (Tes Kemampuan Akademik)</option>
-                <option value="Lainnya">Lainnya</option>
+                {isLainnya ? (
+                  <>
+                    <option value="Umum">Umum</option>
+                    <option value="Kegiatan">Kegiatan</option>
+                    <option value="Administrasi">Administrasi</option>
+                    <option value="Dokumentasi">Dokumentasi</option>
+                    <option value="Lainnya">Lainnya</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="SAS">SAS (Sumatif Akhir Semester)</option>
+                    <option value="STS">STS (Sumatif Tengah Semester)</option>
+                    <option value="UKK">UKK (Uji Kompetensi Keahlian)</option>
+                    <option value="ABM">ABM (Asesmen Bakat Minat)</option>
+                    <option value="TKA">TKA (Tes Kemampuan Akademik)</option>
+                    <option value="Lainnya">Lainnya</option>
+                  </>
+                )}
               </select>
             </div>
             <div>
@@ -1720,7 +1743,7 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
               </p>
             ) : (
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                Saat folder dibuka di halaman Hasil Ujian, daftar file akan
+                Saat folder dibuka di halaman {isLainnya ? 'Lain-lain' : 'Hasil Ujian'}, daftar file akan
                 diambil langsung dari URL folder Google Drive di atas.
               </p>
             )}

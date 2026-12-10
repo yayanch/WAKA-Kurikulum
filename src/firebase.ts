@@ -237,6 +237,7 @@ export type CurriculumModuleId =
   | 'dokumen'
   | 'walikelas'
   | 'drive'
+  | 'lainnya'
   | 'berita'
   | 'links'
   | 'settings';

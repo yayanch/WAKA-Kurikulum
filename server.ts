@@ -60,6 +60,7 @@ const VALID_MODULE_IDS = new Set([
   'dokumen',
   'walikelas',
   'drive',
+  'lainnya',
   'berita',
   'links',
   'settings',
@@ -732,17 +733,6 @@ async function startServer() {
   });
 
   app.get('/api/drive-folder', async (req, res) => {
-    const authResult = resolveRequestAuth(req);
-    if (
-      !authResult ||
-      (authResult.user.role !== 'admin' && authResult.user.role !== 'guru')
-    ) {
-      res.status(401).json({
-        error: 'Hanya akun Guru atau Admin yang dapat melihat Hasil Ujian.',
-        files: [],
-      });
-      return;
-    }
     const rawTarget =
       (req.query.url as string) || (req.query.folderId as string) || '';
     const folderId = extractFolderId(rawTarget);
@@ -753,6 +743,28 @@ async function startServer() {
         files: [],
       });
       return;
+    }
+
+    const authResult = resolveRequestAuth(req);
+    const isStaffAuth =
+      !!authResult &&
+      (authResult.user.role === 'admin' || authResult.user.role === 'guru');
+
+    if (!isStaffAuth) {
+      const allModules = readStoredModules();
+      const lainnyaItems = Array.isArray(allModules.lainnya?.items)
+        ? (allModules.lainnya.items as Array<{ url?: string }>)
+        : [];
+      const isPublicLainnyaFolder = lainnyaItems.some(
+        (item) => typeof item?.url === 'string' && extractFolderId(item.url) === folderId
+      );
+      if (!isPublicLainnyaFolder) {
+        res.status(401).json({
+          error: 'Hanya akun Guru atau Admin yang dapat melihat Hasil Ujian.',
+          files: [],
+        });
+        return;
+      }
     }
 
     try {

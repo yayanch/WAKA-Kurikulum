@@ -6,7 +6,8 @@ export type TabId =
   | 'nilai'
   | 'dokumen'
   | 'walikelas'
-  | 'berita';
+  | 'berita'
+  | 'lainnya';
 
 export interface KalenderItem {
   tanggal: string;
@@ -67,7 +68,7 @@ export interface DriveFileItem {
 export interface DriveFolderItem {
   id: number;
   judul: string;
-  jenis: 'SAS' | 'STS' | 'UKK' | 'ABM' | 'TKA' | 'Lainnya';
+  jenis: string;
   tahun: string;
   semester: 'Ganjil' | 'Genap';
   kelas: string;
@@ -128,6 +129,7 @@ export const STORAGE_KEYS = {
   WALIKELAS: 'smkn6garut_wali_kelas_v1',
   WALIKELAS_SOURCE: 'smkn6garut_wali_kelas_source_v1',
   DRIVE: 'smkn6garut_hasil_ujian_drive_v5',
+  LAINNYA: 'smkn6garut_lainnya_drive_v1',
   BERITA: 'smkn6garut_berita_kurikulum_v1',
   LINKS: 'smkn6garut_link_terkait_v1',
   ADMIN: 'smkn6garut_admin_logged_in_v1',
@@ -611,6 +613,59 @@ export const defaultDriveFolders: DriveFolderItem[] = [
         type: 'PDF',
         size: '410 KB',
         updated: '19 Nov 2026',
+      },
+    ],
+  },
+];
+
+export const defaultLainnyaFolders: DriveFolderItem[] = [
+  {
+    id: 201,
+    judul: 'Dokumentasi Kegiatan Kurikulum & Rapat Dewan Guru',
+    jenis: 'Kegiatan',
+    tahun: 'TA 2026/2027',
+    semester: 'Ganjil',
+    kelas: '',
+    url: 'https://drive.google.com/drive/folders/1SMKN6Garut_Lainnya_Kegiatan_2026',
+    keterangan:
+      'Arsip dokumentasi foto, daftar hadir, dan notula rapat koordinasi bidang kurikulum serta kegiatan akademik sekolah.',
+    files: [
+      {
+        name: 'Notula_Rapat_Awal_Tahun_2026.pdf',
+        type: 'PDF',
+        size: '340 KB',
+        updated: '15 Jul 2026',
+      },
+      {
+        name: 'Rekap_Daftar_Hadir_Rapat_Kurikulum.xlsx',
+        type: 'Spreadsheet',
+        size: '280 KB',
+        updated: '16 Jul 2026',
+      },
+    ],
+  },
+  {
+    id: 202,
+    judul: 'Arsip Administrasi & Program Kerja Sekolah',
+    jenis: 'Administrasi',
+    tahun: 'TA 2026/2027',
+    semester: 'Ganjil',
+    kelas: '',
+    url: 'https://drive.google.com/drive/folders/1SMKN6Garut_Lainnya_Admin_2026',
+    keterangan:
+      'Kumpulan berkas administrasi pendukung pembelajaran, formulir akademik, dan panduan teknis kegiatan sekolah.',
+    files: [
+      {
+        name: 'Format_Administrasi_Pendukung_KBM.docx',
+        type: 'Dokumen Word',
+        size: '215 KB',
+        updated: '20 Agu 2026',
+      },
+      {
+        name: 'Panduan_Teknis_Kegiatan_Sekolah.pdf',
+        type: 'PDF',
+        size: '520 KB',
+        updated: '22 Agu 2026',
       },
     ],
   },
