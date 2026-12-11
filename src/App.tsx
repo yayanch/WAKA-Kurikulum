@@ -2557,30 +2557,14 @@ export default function App() {
                   metaId: 'badge-beranda-ta',
                   meta: `${kalenderAkademikData.length} Agenda`,
                   icon: CalendarDays,
-                  cardBg:
-                    'bg-gradient-to-br from-sky-100/85 via-white/70 to-cyan-100/80 dark:from-sky-900/55 dark:via-navy-900/65 dark:to-cyan-950/55 border-sky-200/90 dark:border-sky-400/25 hover:border-sky-300 dark:hover:border-sky-400/45',
-                  orbBg: 'bg-sky-400/35 dark:bg-sky-400/20',
-                  motifColor: 'text-sky-600/12 dark:text-sky-300/12',
-                  iconBox:
-                    'bg-sky-600 text-white shadow-sm shadow-sky-600/25',
-                  metaColor: 'text-sky-800/80 dark:text-sky-200/85',
-                  arrowHover:
-                    'group-hover:text-sky-600 dark:group-hover:text-sky-300',
+                  gradient: 'bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-700 text-white border-sky-400/30',
                 },
                 {
                   tab: 'jadwal' as TabId,
                   title: 'Jadwal Pelajaran',
                   meta: `${jadwalPelajaranData.length} Jadwal`,
                   icon: Clock,
-                  cardBg:
-                    'bg-gradient-to-br from-indigo-100/85 via-white/70 to-blue-100/80 dark:from-indigo-900/55 dark:via-navy-900/65 dark:to-blue-950/55 border-indigo-200/90 dark:border-indigo-400/25 hover:border-indigo-300 dark:hover:border-indigo-400/45',
-                  orbBg: 'bg-indigo-400/35 dark:bg-indigo-400/20',
-                  motifColor: 'text-indigo-600/12 dark:text-indigo-300/12',
-                  iconBox:
-                    'bg-indigo-600 text-white shadow-sm shadow-indigo-600/25',
-                  metaColor: 'text-indigo-800/80 dark:text-indigo-200/85',
-                  arrowHover:
-                    'group-hover:text-indigo-600 dark:group-hover:text-indigo-300',
+                  gradient: 'bg-gradient-to-r from-indigo-600 via-purple-600 to-violet-700 text-white border-indigo-400/30',
                 },
                 {
                   tab: 'staff' as TabId,
@@ -2588,15 +2572,7 @@ export default function App() {
                   metaId: 'badge-beranda-staff',
                   meta: `${staffPengajarData.length} Guru Aktif`,
                   icon: UserCog,
-                  cardBg:
-                    'bg-gradient-to-br from-amber-100/85 via-white/70 to-orange-100/80 dark:from-amber-900/45 dark:via-navy-900/65 dark:to-orange-950/45 border-amber-200/90 dark:border-amber-400/25 hover:border-amber-300 dark:hover:border-amber-400/45',
-                  orbBg: 'bg-amber-400/35 dark:bg-amber-400/20',
-                  motifColor: 'text-amber-600/12 dark:text-amber-300/12',
-                  iconBox:
-                    'bg-amber-500 text-white shadow-sm shadow-amber-500/25',
-                  metaColor: 'text-amber-900/80 dark:text-amber-200/85',
-                  arrowHover:
-                    'group-hover:text-amber-600 dark:group-hover:text-amber-300',
+                  gradient: 'bg-gradient-to-r from-amber-600 via-orange-600 to-rose-700 text-white border-amber-400/30',
                 },
                 {
                   tab: 'nilai' as TabId,
@@ -2606,15 +2582,7 @@ export default function App() {
                     ? `${driveFolders.length} Folder`
                     : 'Arsip Ujian',
                   icon: FolderOpen,
-                  cardBg:
-                    'bg-gradient-to-br from-blue-100/85 via-white/70 to-sky-100/80 dark:from-blue-900/55 dark:via-navy-900/65 dark:to-sky-950/55 border-blue-200/90 dark:border-blue-400/25 hover:border-blue-300 dark:hover:border-blue-400/45',
-                  orbBg: 'bg-blue-500/30 dark:bg-blue-400/20',
-                  motifColor: 'text-blue-600/12 dark:text-blue-300/12',
-                  iconBox:
-                    'bg-blue-600 text-white shadow-sm shadow-blue-600/25',
-                  metaColor: 'text-blue-900/80 dark:text-blue-200/85',
-                  arrowHover:
-                    'group-hover:text-blue-600 dark:group-hover:text-blue-300',
+                  gradient: 'bg-gradient-to-r from-blue-600 via-cyan-600 to-teal-700 text-white border-blue-400/30',
                 },
                 {
                   tab: 'dokumen' as TabId,
@@ -2622,15 +2590,7 @@ export default function App() {
                   metaId: 'badge-beranda-dokumen',
                   meta: `${dokumenKurikulumData.length} Dokumen`,
                   icon: FileText,
-                  cardBg:
-                    'bg-gradient-to-br from-emerald-100/85 via-white/70 to-teal-100/80 dark:from-emerald-900/50 dark:via-navy-900/65 dark:to-teal-950/50 border-emerald-200/90 dark:border-emerald-400/25 hover:border-emerald-300 dark:hover:border-emerald-400/45',
-                  orbBg: 'bg-emerald-400/35 dark:bg-emerald-400/20',
-                  motifColor: 'text-emerald-600/12 dark:text-emerald-300/12',
-                  iconBox:
-                    'bg-emerald-600 text-white shadow-sm shadow-emerald-600/25',
-                  metaColor: 'text-emerald-900/80 dark:text-emerald-200/85',
-                  arrowHover:
-                    'group-hover:text-emerald-600 dark:group-hover:text-emerald-300',
+                  gradient: 'bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-700 text-white border-emerald-400/30',
                 },
                 {
                   tab: 'walikelas' as TabId,
@@ -2638,15 +2598,7 @@ export default function App() {
                   metaId: 'badge-beranda-walikelas',
                   meta: `${waliKelasData.length} Rombel`,
                   icon: Users,
-                  cardBg:
-                    'bg-gradient-to-br from-purple-100/85 via-white/70 to-fuchsia-100/80 dark:from-purple-900/50 dark:via-navy-900/65 dark:to-fuchsia-950/50 border-purple-200/90 dark:border-purple-400/25 hover:border-purple-300 dark:hover:border-purple-400/45',
-                  orbBg: 'bg-purple-400/35 dark:bg-purple-400/20',
-                  motifColor: 'text-purple-600/12 dark:text-purple-300/12',
-                  iconBox:
-                    'bg-purple-600 text-white shadow-sm shadow-purple-600/25',
-                  metaColor: 'text-purple-900/80 dark:text-purple-200/85',
-                  arrowHover:
-                    'group-hover:text-purple-600 dark:group-hover:text-purple-300',
+                  gradient: 'bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-700 text-white border-purple-400/30',
                 },
                 {
                   tab: 'lainnya' as TabId,
@@ -2654,15 +2606,7 @@ export default function App() {
                   metaId: 'badge-beranda-lainnya',
                   meta: `${lainnyaFolders.length} Folder`,
                   icon: FolderArchive,
-                  cardBg:
-                    'bg-gradient-to-br from-teal-100/85 via-white/70 to-cyan-100/80 dark:from-teal-900/50 dark:via-navy-900/65 dark:to-cyan-950/50 border-teal-200/90 dark:border-teal-400/25 hover:border-teal-300 dark:hover:border-teal-400/45',
-                  orbBg: 'bg-teal-400/35 dark:bg-teal-400/20',
-                  motifColor: 'text-teal-600/12 dark:text-teal-300/12',
-                  iconBox:
-                    'bg-teal-600 text-white shadow-sm shadow-teal-600/25',
-                  metaColor: 'text-teal-900/80 dark:text-teal-200/85',
-                  arrowHover:
-                    'group-hover:text-teal-600 dark:group-hover:text-teal-300',
+                  gradient: 'bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-700 text-white border-teal-400/30',
                 },
               ].map((card) => {
                 const CardIcon = card.icon;
@@ -2674,31 +2618,21 @@ export default function App() {
                       e.preventDefault();
                       switchTab(card.tab);
                     }}
-                    className={`relative overflow-hidden cursor-pointer backdrop-blur-xl border rounded-2xl p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_10px_26px_rgba(2,6,23,0.38),inset_0_1px_0_rgba(255,255,255,0.1)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 flex flex-col justify-between gap-3.5 group ${card.cardBg}`}
+                    className={`relative overflow-hidden cursor-pointer border rounded-2xl p-4 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 flex flex-col justify-between gap-3.5 group ${card.gradient}`}
                   >
-                    {/* Ambient Glow */}
-                    <div
-                      aria-hidden="true"
-                      className={`pointer-events-none absolute -top-7 -right-7 w-20 h-20 rounded-full blur-xl ${card.orbBg}`}
-                    />
-
                     <div className="relative z-10 flex items-center justify-between gap-2">
-                      <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${card.iconBox}`}
-                      >
+                      <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-white/20 text-white backdrop-blur-sm">
                         <CardIcon className="w-5 h-5" />
                       </div>
-                      <ArrowRight
-                        className={`w-4 h-4 text-slate-500/75 dark:text-slate-400 group-hover:translate-x-0.5 transition-all duration-150 shrink-0 ${card.arrowHover}`}
-                      />
+                      <ArrowRight className="w-4 h-4 text-white/80 group-hover:translate-x-0.5 group-hover:text-white transition-all duration-150 shrink-0" />
                     </div>
                     <div className="relative z-10 min-w-0">
-                      <h3 className="text-sm font-bold text-navy-900 dark:text-white leading-snug truncate">
+                      <h3 className="text-sm font-bold text-white leading-snug truncate">
                         {card.title}
                       </h3>
                       <p
                         id={card.metaId}
-                        className={`text-xs font-semibold mt-0.5 tabular-nums truncate ${card.metaColor}`}
+                        className="text-xs font-semibold mt-0.5 tabular-nums truncate text-white/90"
                       >
                         {card.meta}
                       </p>
@@ -2708,1611 +2642,10 @@ export default function App() {
               })}
             </div>
           </div>
-
-          {/* Bagian Berita & Pengumuman Terbaru (Beranda) */}
-          <div id="beranda-berita-section" className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-                  <Newspaper className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base sm:text-lg font-extrabold text-navy-900 dark:text-white leading-tight">
-                    Berita &amp; Pengumuman Terbaru
-                  </h3>
-                  <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
-                    Informasi resmi kegiatan akademik dan kurikulum SMKN 6 Garut
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {canManageBerita && (
-                  <button
-                    type="button"
-                    onClick={() => openBeritaEditor(null)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Tambah Berita
-                  </button>
-                )}
-                <a
-                  href={TAB_PATHS.berita}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    switchTab('berita');
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-sky-400 text-xs font-bold text-sky-700 dark:text-sky-300 shadow-sm transition-all"
-                >
-                  <span>Semua Berita</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </a>
-              </div>
-            </div>
-
-            {beritaData.length === 0 ? (
-              <div className="glass-card rounded-2xl p-8 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                Belum ada berita atau pengumuman yang dipublikasikan.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {beritaData.slice(0, 3).map((item) => (
-                  <article
-                    key={item.id}
-                    onClick={() => openBeritaArticle(item.id)}
-                    className="cursor-pointer glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between"
-                  >
-                    <div>
-                      {item.gambar && (
-                        <div className="h-40 w-full overflow-hidden bg-slate-100 dark:bg-slate-800 border-b border-slate-200/70 dark:border-slate-700/70">
-                          <img
-                            src={item.gambar}
-                            alt={item.judul}
-                            className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
-                          />
-                        </div>
-                      )}
-                      <div className="p-5 pb-4 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${beritaKatColors[item.kategori]}`}
-                          >
-                            {item.kategori}
-                          </span>
-                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                            {item.tanggal}
-                          </span>
-                        </div>
-                        <h4 className="text-sm sm:text-base font-extrabold text-navy-900 dark:text-white leading-snug line-clamp-2">
-                          {item.judul}
-                        </h4>
-                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-3">
-                          {item.ringkasan}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="px-5 pb-4 pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs font-bold text-sky-600 dark:text-sky-400">
-                      <span className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400 max-w-[60%]">
-                        {item.penulis}
-                      </span>
-                      <span className="inline-flex items-center gap-1 shrink-0">
-                        Baca <ArrowRight className="w-3.5 h-3.5" />
-                      </span>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
         </section>
 
         {/* ========================================================= */}
-        {/* TAB 2: KALENDER AKADEMIK                                  */}
-        {/* ========================================================= */}
-        <section
-          id="tab-kalender"
-          className={`tab-content space-y-6 ${
-            currentActiveTab === 'kalender' ? '' : 'hidden'
-          }`}
-        >
-          <div className="glass-card rounded-2xl p-5 sm:p-6 shadow-sm">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-700">
-              <div>
-                <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-sky-600 text-white">
-                  AGENDA AKADEMIK
-                </span>
-                <h2 className="text-xl sm:text-2xl font-bold text-navy-900 dark:text-white mt-1.5">
-                  Kalender Akademik TA 2026/2027
-                </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-300">
-                  Jadwal hari efektif KBM, asesmen sumatif, uji kompetensi,
-                  pengolahan rapor, dan libur semester.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <select
-                  id="filter-kalender-semester"
-                  value={filterKalenderSemester}
-                  onChange={(e) => setFilterKalenderSemester(e.target.value)}
-                  className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold focus:ring-2 focus:ring-sky-500 outline-none"
-                >
-                  <option value="ALL">Semua Semester</option>
-                  <option value="Ganjil">Semester Ganjil</option>
-                  <option value="Genap">Semester Genap</option>
-                </select>
-                <select
-                  id="filter-kalender-jenis"
-                  value={filterKalenderJenis}
-                  onChange={(e) => setFilterKalenderJenis(e.target.value)}
-                  className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold focus:ring-2 focus:ring-sky-500 outline-none"
-                >
-                  <option value="ALL">Semua Kategori</option>
-                  <option value="KBM">KBM</option>
-                  <option value="Penilaian">Penilaian</option>
-                  <option value="Rapor">Rapor</option>
-                  <option value="Libur">Libur</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Baris Kontrol Admin Kalender Akademik (Unggah Excel & Edit Manual) */}
-            {isAdminLoggedIn && (
-              <div
-                id="admin-kalender-controls"
-                className="flex mt-4 p-4 rounded-2xl bg-sky-50/90 dark:bg-slate-900/80 border border-sky-200 dark:border-sky-800/60 flex-col lg:flex-row lg:items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
-                    <FileSpreadsheet className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">
-                      Pengelolaan Kalender Akademik (Mode Admin)
-                    </p>
-                    <p
-                      id="kalender-source-info"
-                      className="text-[11px] text-slate-600 dark:text-slate-300"
-                    >
-                      Sumber Aktif: {kalenderSourceLabel}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    ref={kalenderExcelInputRef}
-                    type="file"
-                    id="kalender-excel-input"
-                    accept=".xlsx,.xls,.csv"
-                    onChange={handleKalenderExcelUpload}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => kalenderExcelInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    Unggah Excel (.xlsx)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      exportKalenderTemplate(kalenderAkademikData);
-                      showToast(
-                        'Template Excel Kalender Akademik berhasil diunduh.'
-                      );
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-xs font-semibold transition-colors"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Template Excel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setKalenderEditIndex(null);
-                      setKalenderModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" />+ Tambah Agenda
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateKalenderData(
-                        JSON.parse(JSON.stringify(defaultKalenderAkademikData)),
-                        DEFAULT_SOURCE_LABEL
-                      );
-                      showToast(
-                        'Kalender akademik dikembalikan ke data standar.'
-                      );
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Reset
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Daftar Kalender Akademik: Tabel pada Mode Desktop & Kartu pada Mode Mobile */}
-            <div className="mt-5">
-              {filteredKalender.length === 0 ? (
-                <div className="py-10 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/30">
-                  <p className="text-sm font-bold text-navy-900 dark:text-white">
-                    Agenda Kalender Akademik Tidak Ditemukan
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Tidak ada agenda kalender akademik yang sesuai dengan filter
-                    semester atau kategori yang dipilih.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  {/* Desktop Table */}
-                  <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white text-xs uppercase tracking-wider">
-                          <th className="py-3.5 px-4">Tanggal / Waktu</th>
-                          <th className="py-3.5 px-4">Semester</th>
-                          <th className="py-3.5 px-4">
-                            Agenda Kegiatan Akademik
-                          </th>
-                          <th className="py-3.5 px-4">Kategori</th>
-                          <th className="py-3.5 px-4">Keterangan / Sasaran</th>
-                          {isAdminLoggedIn && (
-                            <th
-                              id="kalender-admin-col-header"
-                              className="py-3.5 px-4 text-right"
-                            >
-                              Aksi
-                            </th>
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody
-                        id="kalender-table-body"
-                        className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/60 dark:bg-slate-900/40"
-                      >
-                        {filteredKalender.map((item) => (
-                          <tr
-                            key={item.originalIndex}
-                            className="hover:bg-sky-50/60 dark:hover:bg-slate-800/60 transition-colors"
-                          >
-                            <td className="py-3.5 px-4 font-bold text-navy-900 dark:text-white whitespace-nowrap">
-                              {item.tanggal}
-                            </td>
-                            <td className="py-3.5 px-4 text-xs font-semibold">
-                              {item.semester}
-                            </td>
-                            <td className="py-3.5 px-4 font-semibold">
-                              {item.agenda}
-                            </td>
-                            <td className="py-3.5 px-4">
-                              <span
-                                className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                                  katColors[item.kategori] ||
-                                  'bg-slate-200 text-slate-800'
-                                }`}
-                              >
-                                {item.kategori}
-                              </span>
-                            </td>
-                            <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300">
-                              {item.keterangan}
-                            </td>
-                            {isAdminLoggedIn && (
-                              <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                                <div className="inline-flex items-center justify-end gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setKalenderEditIndex(item.originalIndex);
-                                      setKalenderModalOpen(true);
-                                    }}
-                                    title="Edit Agenda"
-                                    className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 transition-colors"
-                                  >
-                                    <Edit3 className="w-3.5 h-3.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const next = kalenderAkademikData.filter(
-                                        (_, idx) => idx !== item.originalIndex
-                                      );
-                                      updateKalenderData(
-                                        next,
-                                        'Edit Manual Admin Kurikulum'
-                                      );
-                                      showToast(
-                                        'Agenda kalender akademik dihapus.'
-                                      );
-                                    }}
-                                    title="Hapus Agenda"
-                                    className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              </td>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Mobile Cards */}
-                  <div className="md:hidden space-y-3">
-                    {filteredKalender.map((item) => (
-                      <div
-                        key={item.originalIndex}
-                        className="glass-subcard p-4 rounded-2xl space-y-2.5"
-                      >
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                                katColors[item.kategori] ||
-                                'bg-slate-200 text-slate-800'
-                              }`}
-                            >
-                              {item.kategori}
-                            </span>
-                            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                              Semester {item.semester}
-                            </span>
-                          </div>
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-sky-700 dark:text-sky-400">
-                            <CalendarDays className="w-3.5 h-3.5 shrink-0" />
-                            {item.tanggal}
-                          </span>
-                        </div>
-
-                        <div>
-                          <h3 className="text-sm font-bold text-navy-900 dark:text-white leading-snug">
-                            {item.agenda}
-                          </h3>
-                          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                            {item.keterangan}
-                          </p>
-                        </div>
-
-                        {isAdminLoggedIn && (
-                          <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setKalenderEditIndex(item.originalIndex);
-                                setKalenderModalOpen(true);
-                              }}
-                              title="Edit Agenda"
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-900/50 dark:text-amber-300 text-[11px] font-bold transition-colors"
-                            >
-                              <Edit3 className="w-3 h-3" /> Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = kalenderAkademikData.filter(
-                                  (_, idx) => idx !== item.originalIndex
-                                );
-                                updateKalenderData(
-                                  next,
-                                  'Edit Manual Admin Kurikulum'
-                                );
-                                showToast('Agenda kalender akademik dihapus.');
-                              }}
-                              title="Hapus Agenda"
-                              className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* ========================================================= */}
-        {/* TAB 3: JADWAL PELAJARAN                                   */}
-        {/* ========================================================= */}
-        <section
-          id="tab-jadwal"
-          className={`tab-content space-y-6 ${
-            currentActiveTab === 'jadwal' ? '' : 'hidden'
-          }`}
-        >
-          <div className="glass-card rounded-2xl p-5 sm:p-6 shadow-sm">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-700">
-              <div>
-                <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-indigo-600 text-white">
-                  JADWAL KBM REGULER
-                </span>
-                <h2 className="text-xl sm:text-2xl font-bold text-navy-900 dark:text-white mt-1.5">
-                  Jadwal Pelajaran Per Kelas / Rombel
-                </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-300">
-                  Distribusi jam tatap muka, mata pelajaran kejuruan/umum, guru
-                  pengampu, dan ruang praktik.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <select
-                  id="filter-jadwal-hari"
-                  value={filterJadwalHari}
-                  onChange={(e) => setFilterJadwalHari(e.target.value)}
-                  className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none"
-                >
-                  <option value="ALL">Semua Hari</option>
-                  <option value="Senin">Senin</option>
-                  <option value="Selasa">Selasa</option>
-                  <option value="Rabu">Rabu</option>
-                  <option value="Kamis">Kamis</option>
-                  <option value="Jumat">Jumat</option>
-                  <option value="Sabtu">Sabtu</option>
-                </select>
-                <input
-                  type="text"
-                  id="filter-jadwal-search"
-                  value={filterJadwalSearch}
-                  onChange={(e) => setFilterJadwalSearch(e.target.value)}
-                  placeholder="Cari kelas, mapel, guru..."
-                  className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
-                />
-              </div>
-            </div>
-
-            {/* Baris Kontrol Admin Jadwal Pelajaran (Unggah Excel & Edit Manual) */}
-            {isAdminLoggedIn && (
-              <div
-                id="admin-jadwal-controls"
-                className="flex mt-4 p-4 rounded-2xl bg-indigo-50/90 dark:bg-slate-900/80 border border-indigo-200 dark:border-indigo-800/60 flex-col lg:flex-row lg:items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                    <FileSpreadsheet className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">
-                      Pengelolaan Jadwal Pelajaran (Mode Admin)
-                    </p>
-                    <p
-                      id="jadwal-source-info"
-                      className="text-[11px] text-slate-600 dark:text-slate-300"
-                    >
-                      Sumber Aktif: {jadwalSourceLabel}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    ref={jadwalExcelInputRef}
-                    type="file"
-                    id="jadwal-excel-input"
-                    accept=".xlsx,.xls,.csv"
-                    onChange={handleJadwalExcelUpload}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => jadwalExcelInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    Unggah Excel (.xlsx)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      exportJadwalTemplate(
-                        jadwalPelajaranData.length > 0
-                          ? jadwalPelajaranData
-                          : defaultJadwalPelajaranData
-                      );
-                      showToast(
-                        'Template Excel Jadwal Pelajaran berhasil diunduh.'
-                      );
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-xs font-semibold transition-colors"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Template Excel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setJadwalEditIndex(null);
-                      setJadwalModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" />+ Tambah Jadwal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateJadwalData([], 'Jadwal Dikosongkan Admin');
-                      showToast(
-                        'Seluruh daftar jadwal pelajaran telah dikosongkan.'
-                      );
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/50 dark:hover:bg-rose-900/70 text-rose-700 dark:text-rose-300 text-xs font-semibold transition-colors"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Kosongkan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateJadwalData(
-                        JSON.parse(JSON.stringify(defaultJadwalPelajaranData)),
-                        DEFAULT_SOURCE_LABEL
-                      );
-                      showToast(
-                        'Jadwal pelajaran dikembalikan ke data standar.'
-                      );
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Reset
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white text-xs uppercase tracking-wider">
-                    <th className="py-3.5 px-4">Hari</th>
-                    <th className="py-3.5 px-4">Jam Ke- / Waktu</th>
-                    <th className="py-3.5 px-4">Kelas</th>
-                    <th className="py-3.5 px-4">Mata Pelajaran</th>
-                    <th className="py-3.5 px-4">Guru Pengampu</th>
-                    <th className="py-3.5 px-4">Ruang / Lab</th>
-                    {isAdminLoggedIn && (
-                      <th
-                        id="jadwal-admin-col-header"
-                        className="py-3.5 px-4 text-right"
-                      >
-                        Aksi
-                      </th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody
-                  id="jadwal-table-body"
-                  className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/60 dark:bg-slate-900/40"
-                >
-                  {jadwalPelajaranData.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={isAdminLoggedIn ? 7 : 6}
-                        className="py-10 px-4 text-center text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400"
-                      >
-                        Belum ada jadwal pelajaran yang ditambahkan.
-                      </td>
-                    </tr>
-                  ) : filteredJadwal.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={isAdminLoggedIn ? 7 : 6}
-                        className="py-8 px-4 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400"
-                      >
-                        Tidak ada jadwal pelajaran yang sesuai dengan filter
-                        hari atau kata kunci pencarian.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredJadwal.map((item) => (
-                      <tr
-                        key={item.originalIndex}
-                        className="hover:bg-indigo-50/60 dark:hover:bg-slate-800/60 transition-colors"
-                      >
-                        <td className="py-3.5 px-4 font-bold text-indigo-700 dark:text-indigo-400 whitespace-nowrap">
-                          {item.hari}
-                        </td>
-                        <td className="py-3.5 px-4 text-xs font-mono whitespace-nowrap">
-                          {item.jam}
-                        </td>
-                        <td className="py-3.5 px-4 font-bold text-navy-900 dark:text-white whitespace-nowrap">
-                          {item.kelas}
-                        </td>
-                        <td className="py-3.5 px-4 font-semibold">
-                          {item.mapel}
-                        </td>
-                        <td className="py-3.5 px-4 text-xs">{item.guru}</td>
-                        <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                          {item.ruang}
-                        </td>
-                        {isAdminLoggedIn && (
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setJadwalEditIndex(item.originalIndex);
-                                  setJadwalModalOpen(true);
-                                }}
-                                title="Edit Jadwal"
-                                className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 transition-colors"
-                              >
-                                <Edit3 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const next = jadwalPelajaranData.filter(
-                                    (_, idx) => idx !== item.originalIndex
-                                  );
-                                  updateJadwalData(
-                                    next,
-                                    'Edit Manual Admin Kurikulum'
-                                  );
-                                  showToast('Baris jadwal pelajaran dihapus.');
-                                }}
-                                title="Hapus Jadwal"
-                                className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        )}
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        {/* ========================================================= */}
-        {/* TAB 4: STAFF PENGAJAR                                     */}
-        {/* ========================================================= */}
-        <section
-          id="tab-staff"
-          className={`tab-content space-y-6 ${
-            currentActiveTab === 'staff' ? '' : 'hidden'
-          }`}
-        >
-          <div className="glass-card rounded-2xl p-5 sm:p-6 shadow-sm">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-700">
-              <div>
-                <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-amber-500 text-navy-950">
-                  DIREKTORI PENDIDIK
-                </span>
-                <h2 className="text-xl sm:text-2xl font-bold text-navy-900 dark:text-white mt-1.5">
-                  Data Staff Pengajar & Wali Kelas
-                </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-300">
-                  Daftar guru mata pelajaran produktif TJKT/TKJ, guru
-                  normatif-adaptif, serta tugas tambahan.
-                </p>
-              </div>
-              <div className="relative w-full lg:w-80">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  id="search-staff"
-                  value={searchStaff}
-                  onChange={(e) => setSearchStaff(e.target.value)}
-                  placeholder="Cari nama guru, NIP, atau mapel..."
-                  className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 transition-all"
-                />
-                {searchStaff && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchStaff('')}
-                    aria-label="Hapus pencarian staff"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Baris Kontrol Admin Staff Pengajar (Unggah Excel & Edit Manual) */}
-            {isAdminLoggedIn && (
-              <div
-                id="admin-staff-controls"
-                className="flex mt-4 p-4 rounded-2xl bg-amber-50/90 dark:bg-slate-900/80 border border-amber-200 dark:border-amber-800/60 flex-col lg:flex-row lg:items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500 text-navy-950 flex items-center justify-center shrink-0">
-                    <FileSpreadsheet className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">
-                      Pengelolaan Data Staff Pengajar (Mode Admin)
-                    </p>
-                    <p
-                      id="staff-source-info"
-                      className="text-[11px] text-slate-600 dark:text-slate-300"
-                    >
-                      Sumber Aktif: {staffSourceLabel}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    ref={staffExcelInputRef}
-                    type="file"
-                    id="staff-excel-input"
-                    accept=".xlsx,.xls,.csv"
-                    onChange={handleStaffExcelUpload}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => staffExcelInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    Unggah Excel (.xlsx)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      exportStaffTemplate(staffPengajarData);
-                      showToast(
-                        'Template Excel Staff Pengajar berhasil diunduh.'
-                      );
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-xs font-semibold transition-colors"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Template Excel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStaffEditIndex(null);
-                      setStaffModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-950 text-xs font-bold shadow-sm transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" />+ Tambah Guru
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateStaffData(
-                        JSON.parse(JSON.stringify(defaultStaffPengajarData)),
-                        DEFAULT_SOURCE_LABEL
-                      );
-                      showToast(
-                        'Data staff pengajar dikembalikan ke data standar.'
-                      );
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Reset
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Grid Kartu Staff Pengajar */}
-            <div
-              id="staff-grid"
-              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6"
-            >
-              {filteredStaff.length === 0 ? (
-                <div className="col-span-full py-10 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/30">
-                  <p className="text-sm font-bold text-navy-900 dark:text-white">
-                    Data Staff Pengajar Tidak Ditemukan
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Ubah kata kunci pencarian nama guru, NIP, atau mata
-                    pelajaran.
-                  </p>
-                </div>
-              ) : (
-                filteredStaff.map((g) => (
-                  <div
-                    key={g.originalIndex}
-                    className="glass-subcard p-4 rounded-2xl space-y-2.5 flex flex-col justify-between"
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
-                          {g.kode}
-                        </span>
-                        <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                          NIP. {g.nip}
-                        </span>
-                      </div>
-                      <div>
-                        <h3 className="text-base font-bold text-navy-900 dark:text-white">
-                          {g.nama}
-                        </h3>
-                        <p className="text-xs font-semibold text-sky-600 dark:text-sky-400 mt-0.5">
-                          {g.jabatan}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 text-xs space-y-1 text-slate-600 dark:text-slate-300">
-                      <p>
-                        <span className="font-semibold">Mapel:</span> {g.mapel}
-                      </p>
-                      <div className="flex items-center justify-between gap-2 pt-0.5">
-                        <p>
-                          <span className="font-semibold">Rombel:</span>{' '}
-                          {g.rombel}
-                        </p>
-                        {isAdminLoggedIn && (
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setStaffEditIndex(g.originalIndex);
-                                setStaffModalOpen(true);
-                              }}
-                              title="Edit Data Guru"
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-900/50 dark:text-amber-300 text-[11px] font-bold transition-colors"
-                            >
-                              <Edit3 className="w-3 h-3" /> Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = staffPengajarData.filter(
-                                  (_, idx) => idx !== g.originalIndex
-                                );
-                                updateStaffData(
-                                  next,
-                                  'Edit Manual Admin Kurikulum'
-                                );
-                                showToast('Data staff pengajar dihapus.');
-                              }}
-                              title="Hapus Data Guru"
-                              className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* ========================================================= */}
-        {/* TAB 5: DOKUMEN KURIKULUM                                  */}
-        {/* ========================================================= */}
-        <section
-          id="tab-dokumen"
-          className={`tab-content space-y-6 ${
-            currentActiveTab === 'dokumen' ? '' : 'hidden'
-          }`}
-        >
-          <div className="glass-card rounded-2xl p-5 sm:p-6 shadow-sm">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-700">
-              <div>
-                <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-600 text-white">
-                  PERANGKAT & ARSIP AKADEMIK
-                </span>
-                <h2 className="text-xl sm:text-2xl font-bold text-navy-900 dark:text-white mt-1.5">
-                  Dokumen Kurikulum & Perangkat Ajar
-                </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-300">
-                  Dokumen resmi Kurikulum Satuan Pendidikan (KSP), SK Pembagian
-                  Tugas, CP/ATP, dan Panduan Penilaian.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <select
-                  id="filter-dokumen-kategori"
-                  value={filterDokumenKategori}
-                  onChange={(e) => setFilterDokumenKategori(e.target.value)}
-                  className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold focus:ring-2 focus:ring-emerald-500 outline-none"
-                >
-                  <option value="ALL">Semua Kategori Dokumen</option>
-                  <option value="Kurikulum">Kurikulum Satuan (KSP)</option>
-                  <option value="SK & Regulasi">SK & Regulasi Akademik</option>
-                  <option value="Perangkat Ajar">CP, ATP & Modul Ajar</option>
-                  <option value="Asesmen">Panduan Asesmen & Rapor</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Baris Kontrol Admin / Guru Dokumen Kurikulum (Tambah & Hapus) */}
-            {canManageDokumen && (
-              <div
-                id="admin-dokumen-controls"
-                className="flex mt-4 p-4 rounded-2xl bg-emerald-50/90 dark:bg-slate-900/80 border border-emerald-200 dark:border-emerald-800/60 flex-col lg:flex-row lg:items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                    <FilePlus2 className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">
-                      Pengelolaan Dokumen Kurikulum (Mode Admin)
-                    </p>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                      Tambahkan dokumen kurikulum baru, perbarui informasi, atau
-                      hapus dokumen yang tidak diperlukan.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDokumenEditIndex(null);
-                      setDokumenModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" />+ Tambah Dokumen
-                  </button>
-                  {isAdminLoggedIn && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        updateDokumenData(
-                          JSON.parse(JSON.stringify(defaultDokumenKurikulumData)),
-                          DEFAULT_SOURCE_LABEL
-                        );
-                        showToast(
-                          'Daftar dokumen kurikulum dikembalikan ke data awal.'
-                        );
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      Reset
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Daftar Dokumen Kurikulum: List/Tabel pada Mode Desktop & Kartu pada Mode Mobile */}
-            <div id="dokumen-grid" className="mt-6">
-              {filteredDokumen.length === 0 ? (
-                <div className="py-10 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/30">
-                  <p className="text-sm font-bold text-navy-900 dark:text-white">
-                    Belum ada dokumen kurikulum pada kategori ini.
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Pilih kategori lain atau tambahkan dokumen kurikulum baru
-                    melalui mode Admin.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  {/* Desktop Table */}
-                  <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white text-xs uppercase tracking-wider">
-                          <th className="py-3.5 px-4">
-                            Judul Dokumen Kurikulum
-                          </th>
-                          <th className="py-3.5 px-3">Kategori</th>
-                          <th className="py-3.5 px-3 whitespace-nowrap">
-                            Tanggal Terbit
-                          </th>
-                          <th className="py-3.5 px-3 whitespace-nowrap">
-                            Format / Ukuran
-                          </th>
-                          <th className="py-3.5 px-4 text-right">Aksi</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/70 dark:bg-slate-900/50">
-                        {filteredDokumen.map((d) => (
-                          <tr
-                            key={d.originalIndex}
-                            className="hover:bg-emerald-50/60 dark:hover:bg-slate-800/70 transition-colors"
-                          >
-                            <td className="py-3.5 px-4">
-                              <div className="flex items-center gap-2.5">
-                                <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                                  <FileText className="w-4 h-4" />
-                                </div>
-                                <span className="font-bold text-navy-900 dark:text-white leading-snug">
-                                  {d.judul}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="py-3.5 px-3 whitespace-nowrap">
-                              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
-                                {d.kategori}
-                              </span>
-                            </td>
-                            <td className="py-3.5 px-3 text-xs font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                              {d.tanggal}
-                            </td>
-                            <td className="py-3.5 px-3 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                              {d.ukuran}
-                            </td>
-                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                              <div className="inline-flex items-center justify-end gap-1.5">
-                                {d.url ? (
-                                  <a
-                                    href={d.url}
-                                    target={
-                                      d.url.startsWith('data:')
-                                        ? undefined
-                                        : '_blank'
-                                    }
-                                    rel={
-                                      d.url.startsWith('data:')
-                                        ? undefined
-                                        : 'noopener noreferrer'
-                                    }
-                                    download={
-                                      d.url.startsWith('/uploads/') ||
-                                      d.url.startsWith('data:')
-                                        ? `${d.judul || 'dokumen'}`
-                                        : undefined
-                                    }
-                                    onClick={() =>
-                                      showToast(`Membuka dokumen ${d.judul}...`)
-                                    }
-                                    title="Unduh / Buka Dokumen"
-                                    className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors inline-flex items-center justify-center"
-                                  >
-                                    <Download className="w-4 h-4" />
-                                  </a>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      showToast(`Mengunduh ${d.judul}...`)
-                                    }
-                                    title="Unduh Dokumen"
-                                    className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors inline-flex items-center justify-center"
-                                  >
-                                    <Download className="w-4 h-4" />
-                                  </button>
-                                )}
-                                {canManageDokumen && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setDokumenEditIndex(d.originalIndex);
-                                        setDokumenModalOpen(true);
-                                      }}
-                                      title="Edit Dokumen"
-                                      className="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 transition-colors"
-                                    >
-                                      <Edit3 className="w-4 h-4" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const next =
-                                          dokumenKurikulumData.filter(
-                                            (_, idx) => idx !== d.originalIndex
-                                          );
-                                        updateDokumenData(
-                                          next,
-                                          editSourceLabel
-                                        );
-                                        showToast(
-                                          'Dokumen kurikulum berhasil dihapus.'
-                                        );
-                                      }}
-                                      title="Hapus Dokumen"
-                                      className="p-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Mobile Cards */}
-                  <div className="md:hidden space-y-3">
-                    {filteredDokumen.map((d) => (
-                      <div
-                        key={d.originalIndex}
-                        className="glass-subcard p-4 rounded-2xl flex flex-col justify-between gap-3"
-                      >
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
-                              {d.kategori}
-                            </span>
-                            <span className="text-[11px] font-semibold text-slate-500">
-                              {d.tanggal}
-                            </span>
-                          </div>
-                          <h3 className="text-sm font-bold text-navy-900 dark:text-white leading-snug">
-                            {d.judul}
-                          </h3>
-                        </div>
-                        <div className="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
-                          <span className="text-slate-500 dark:text-slate-400">
-                            {d.ukuran}
-                          </span>
-                          <div className="inline-flex items-center gap-1.5">
-                            {d.url ? (
-                              <a
-                                href={d.url}
-                                target={
-                                  d.url.startsWith('data:')
-                                    ? undefined
-                                    : '_blank'
-                                }
-                                rel={
-                                  d.url.startsWith('data:')
-                                    ? undefined
-                                    : 'noopener noreferrer'
-                                }
-                                download={
-                                  d.url.startsWith('/uploads/') ||
-                                  d.url.startsWith('data:')
-                                    ? `${d.judul || 'dokumen'}`
-                                    : undefined
-                                }
-                                onClick={() =>
-                                  showToast(`Membuka dokumen ${d.judul}...`)
-                                }
-                                title="Unduh / Buka Dokumen"
-                                className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm inline-flex items-center justify-center"
-                              >
-                                <Download className="w-4 h-4" />
-                              </a>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  showToast(`Mengunduh ${d.judul}...`)
-                                }
-                                title="Unduh Dokumen"
-                                className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm inline-flex items-center justify-center"
-                              >
-                                <Download className="w-4 h-4" />
-                              </button>
-                            )}
-                            {canManageDokumen && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setDokumenEditIndex(d.originalIndex);
-                                    setDokumenModalOpen(true);
-                                  }}
-                                  title="Edit Dokumen"
-                                  className="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 transition-colors"
-                                >
-                                  <Edit3 className="w-4 h-4" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const next = dokumenKurikulumData.filter(
-                                      (_, idx) => idx !== d.originalIndex
-                                    );
-                                    updateDokumenData(
-                                      next,
-                                      editSourceLabel
-                                    );
-                                    showToast(
-                                      'Dokumen kurikulum berhasil dihapus.'
-                                    );
-                                  }}
-                                  title="Hapus Dokumen"
-                                  className="p-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* ========================================================= */}
-        {/* TAB 6: WALI KELAS                                         */}
-        {/* ========================================================= */}
-        <section
-          id="tab-walikelas"
-          className={`tab-content space-y-6 ${
-            currentActiveTab === 'walikelas' ? '' : 'hidden'
-          }`}
-        >
-          <div className="glass-card rounded-2xl p-5 sm:p-6 shadow-sm">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-700">
-              <div>
-                <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-purple-600 text-white">
-                  KOORDINASI ROMBONGAN BELAJAR
-                </span>
-                <h2 className="text-xl sm:text-2xl font-bold text-navy-900 dark:text-white mt-1.5">
-                  Daftar Wali Kelas & Status Validasi Rapor
-                </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-300">
-                  Penugasan wali kelas per tingkat, jumlah siswa aktif, serta
-                  progres kelengkapan nilai e-Rapor.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <select
-                  id="filter-walikelas-tingkat"
-                  value={filterWaliKelasTingkat}
-                  onChange={(e) => setFilterWaliKelasTingkat(e.target.value)}
-                  className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold focus:ring-2 focus:ring-purple-500 outline-none"
-                >
-                  <option value="ALL">Semua Kelas (X - XII)</option>
-                  <option value="X">Kelas X (Fase E)</option>
-                  <option value="XI">Kelas XI (Fase F)</option>
-                  <option value="XII">Kelas XII (Fase F Lanjut)</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Baris Kontrol Admin Wali Kelas (Unggah Excel & Edit Manual) */}
-            {isAdminLoggedIn && (
-              <div
-                id="admin-walikelas-controls"
-                className="flex mt-4 p-4 rounded-2xl bg-purple-50/90 dark:bg-slate-900/80 border border-purple-200 dark:border-purple-800/60 flex-col lg:flex-row lg:items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
-                    <FileSpreadsheet className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-navy-900 dark:text-white">
-                      Pengelolaan Data Wali Kelas (Mode Admin)
-                    </p>
-                    <p
-                      id="walikelas-source-info"
-                      className="text-[11px] text-slate-600 dark:text-slate-300"
-                    >
-                      Sumber Aktif: {waliKelasSourceLabel}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    ref={waliKelasExcelInputRef}
-                    type="file"
-                    id="walikelas-excel-input"
-                    accept=".xlsx,.xls,.csv"
-                    onChange={handleWaliKelasExcelUpload}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => waliKelasExcelInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    Unggah Excel (.xlsx)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      exportWaliKelasTemplate(waliKelasData);
-                      showToast('Template Excel Wali Kelas berhasil diunduh.');
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-xs font-semibold transition-colors"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Template Excel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setWaliKelasEditIndex(null);
-                      setWaliKelasModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-sm transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" />+ Tambah Wali Kelas
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateWaliKelasData(
-                        JSON.parse(JSON.stringify(defaultWaliKelasData)),
-                        DEFAULT_SOURCE_LABEL
-                      );
-                      showToast(
-                        'Data wali kelas dikembalikan ke data standar.'
-                      );
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Reset
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white text-xs uppercase tracking-wider">
-                    <th className="py-3.5 px-4">Rombel</th>
-                    <th className="py-3.5 px-4">Kelas</th>
-                    <th className="py-3.5 px-4">Nama Wali Kelas</th>
-                    <th className="py-3.5 px-4">NIP / NUPTK</th>
-                    <th className="py-3.5 px-3 text-center">Jml Siswa</th>
-                    <th className="py-3.5 px-4">Kontak Koordinasi</th>
-                    <th className="py-3.5 px-4 text-center">Status e-Rapor</th>
-                    {isAdminLoggedIn && (
-                      <th
-                        id="walikelas-admin-col-header"
-                        className="py-3.5 px-4 text-right"
-                      >
-                        Aksi
-                      </th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody
-                  id="walikelas-table-body"
-                  className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/60 dark:bg-slate-900/40"
-                >
-                  {filteredWaliKelas.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={isAdminLoggedIn ? 8 : 7}
-                        className="py-8 px-4 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400"
-                      >
-                        Tidak ada data wali kelas yang sesuai dengan filter
-                        tingkat kelas yang dipilih.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredWaliKelas.map((w) => {
-                      const statusBadge =
-                        w.statusRapor === 'Terverifikasi'
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
-                          : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300';
-                      return (
-                        <tr
-                          key={w.originalIndex}
-                          className="hover:bg-purple-50/60 dark:hover:bg-slate-800/60 transition-colors"
-                        >
-                          <td className="py-3.5 px-4 font-bold text-navy-900 dark:text-white whitespace-nowrap">
-                            {w.kelas}
-                          </td>
-                          <td className="py-3.5 px-4 text-xs font-semibold whitespace-nowrap">
-                            Kelas {w.tingkat}
-                          </td>
-                          <td className="py-3.5 px-4 font-semibold">
-                            {w.nama}
-                          </td>
-                          <td className="py-3.5 px-4 font-mono text-xs whitespace-nowrap">
-                            {w.nip}
-                          </td>
-                          <td className="py-3.5 px-3 text-center font-bold">
-                            {w.siswa}
-                          </td>
-                          <td className="py-3.5 px-4 text-xs whitespace-nowrap">
-                            {w.kontak}
-                          </td>
-                          <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                            <span
-                              className={`px-2.5 py-1 rounded-full text-xs font-bold ${statusBadge}`}
-                            >
-                              {w.statusRapor}
-                            </span>
-                          </td>
-                          {isAdminLoggedIn && (
-                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                              <div className="inline-flex items-center justify-end gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setWaliKelasEditIndex(w.originalIndex);
-                                    setWaliKelasModalOpen(true);
-                                  }}
-                                  title="Edit Wali Kelas"
-                                  className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 transition-colors"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const next = waliKelasData.filter(
-                                      (_, idx) => idx !== w.originalIndex
-                                    );
-                                    updateWaliKelasData(
-                                      next,
-                                      'Edit Manual Admin Kurikulum'
-                                    );
-                                    showToast('Data wali kelas dihapus.');
-                                  }}
-                                  title="Hapus Wali Kelas"
-                                  className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300 transition-colors"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </td>
-                          )}
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        {/* ========================================================= */}
-        {/* TAB 7: HASIL UJIAN (DIREKTORI FOLDER GOOGLE DRIVE)        */}
-        {/* ========================================================= */}
-        <DriveDirectorySection
-          sectionId="nilai"
-          title="Hasil Ujian"
-          isActiveTab={currentActiveTab === 'nilai'}
-          folders={driveFolders}
-          isRestricted={!canViewHasilUjian}
-          canEdit={canManageHasilUjian}
-          canReset={isAdminLoggedIn}
-          canPersistSync={Boolean(isAdminLoggedIn && (auth.currentUser || authUser))}
-          driveAccessToken={driveAccessToken}
-          onDriveAuthExpired={() => setDriveAccessToken(null)}
-          activeInlineFolderId={activeInlineFolderId}
-          onOpenInlineFolder={openInlineFolder}
-          filterTahun={filterDriveTahun}
-          onFilterTahunChange={setFilterDriveTahun}
-          filterSemester={filterDriveSemester}
-          onFilterSemesterChange={setFilterDriveSemester}
-          categoryLabel="Jenis"
-          allCategoriesLabel="Semua Jenis Ujian"
-          categoryOptions={[
-            { value: 'SAS', label: 'SAS (Sumatif Akhir Semester)' },
-            { value: 'STS', label: 'STS (Sumatif Tengah Semester)' },
-            { value: 'UKK', label: 'UKK (Uji Kompetensi Keahlian)' },
-            { value: 'ABM', label: 'ABM (Asesmen Bakat Minat)' },
-            { value: 'TKA', label: 'TKA (Tes Kemampuan Akademik)' },
-            { value: 'Lainnya', label: 'Lainnya' },
-          ]}
-          searchPlaceholder="Cari nama ujian, nama file, atau tahun ajaran..."
-          emptyTitle="Folder Hasil Ujian Tidak Ditemukan"
-          emptySubtitle="Ubah filter tahun ajaran, semester, jenis ujian, atau kata kunci pencarian."
-          onOpenAddModal={() => {
-            setDriveEditId(null);
-            setDriveModalOpen(true);
-          }}
-          onOpenEditModal={(folderId) => {
-            setDriveEditId(folderId);
-            setDriveModalOpen(true);
-          }}
-          onRequestDelete={(folderId) => setPendingDeleteId(folderId)}
-          onResetDefault={() => {
-            updateDriveData(
-              JSON.parse(JSON.stringify(defaultDriveFolders)),
-              DEFAULT_SOURCE_LABEL
-            );
-            setActiveInlineFolderId(null);
-            showToast('Daftar folder Google Drive dikembalikan ke data awal.');
-          }}
-          onFoldersSynced={(updatedFolders, persist) => {
-            if (persist) {
-              updateDriveData(updatedFolders, 'Sinkronisasi Google Drive');
-            } else {
-              setDriveFolders(updatedFolders);
-            }
-          }}
-          onOpenLogin={() => setAdminLoginModalOpen(true)}
-          onBackHome={() => switchTab('beranda')}
-          showToast={showToast}
-        />
-
-        {/* ========================================================= */}
-        {/* TAB 9: LAIN-LAIN (STRUKTUR & EDITOR SAMA PERSIS DRIVE)     */}
-        {/* ========================================================= */}
-        <DriveDirectorySection
-          sectionId="lainnya"
-          title="Lain-lain"
-          isActiveTab={currentActiveTab === 'lainnya'}
-          folders={lainnyaFolders}
-          isRestricted={false}
-          canEdit={canManageLainnya}
-          canReset={isAdminLoggedIn}
-          canPersistSync={Boolean(isAdminLoggedIn)}
-          driveAccessToken={driveAccessToken}
-          onDriveAuthExpired={() => setDriveAccessToken(null)}
-          activeInlineFolderId={activeLainnyaInlineFolderId}
-          onOpenInlineFolder={openLainnyaInlineFolder}
-          filterTahun={filterLainnyaTahun}
-          onFilterTahunChange={setFilterLainnyaTahun}
-          filterSemester={filterLainnyaSemester}
-          onFilterSemesterChange={setFilterLainnyaSemester}
-          categoryLabel="Kategori"
-          allCategoriesLabel="Semua Kategori"
-          categoryOptions={[
-            { value: 'Umum', label: 'Umum' },
-            { value: 'Kegiatan', label: 'Kegiatan' },
-            { value: 'Administrasi', label: 'Administrasi' },
-            { value: 'Dokumentasi', label: 'Dokumentasi' },
-            { value: 'Lainnya', label: 'Lainnya' },
-          ]}
-          searchPlaceholder="Cari nama folder, nama file, atau tahun ajaran..."
-          emptyTitle="Folder Lain-lain Tidak Ditemukan"
-          emptySubtitle="Ubah filter tahun ajaran, semester, kategori, atau kata kunci pencarian."
-          onOpenAddModal={() => {
-            setLainnyaEditId(null);
-            setLainnyaModalOpen(true);
-          }}
-          onOpenEditModal={(folderId) => {
-            setLainnyaEditId(folderId);
-            setLainnyaModalOpen(true);
-          }}
-          onRequestDelete={(folderId) => setPendingDeleteLainnyaId(folderId)}
-          onOpenAddFileLinkModal={(folderId) => {
-            if (!isAdminLoggedIn) return;
-            setLainnyaEditingFile(null);
-            setLainnyaFileLinkTargetFolderId(folderId);
-            setLainnyaFileLinkModalOpen(true);
-          }}
-          onOpenEditFileLinkModal={(folderId, fileIndex, file) => {
-            if (!isAdminLoggedIn) return;
-            setLainnyaEditingFile({ folderId, fileIndex, file });
-            setLainnyaFileLinkTargetFolderId(folderId);
-            setLainnyaFileLinkModalOpen(true);
-          }}
-          onDeleteFileLink={(folderId, fileIndex, file) => {
-            if (!isAdminLoggedIn) return;
-            setPendingDeleteLainnyaFile({ folderId, fileIndex, file });
-          }}
-          onResetDefault={() => {
-            updateLainnyaData(
-              JSON.parse(JSON.stringify(defaultLainnyaFolders)),
-              DEFAULT_SOURCE_LABEL
-            );
-            setActiveLainnyaInlineFolderId(null);
-            showToast('Daftar folder Lain-lain dikembalikan ke data awal.');
-          }}
-          onFoldersSynced={(updatedFolders, persist) => {
-            if (persist) {
-              updateLainnyaData(updatedFolders, 'Sinkronisasi Google Drive');
-            } else {
-              setLainnyaFolders(updatedFolders);
-            }
-          }}
-          showToast={showToast}
-        />
-
-        {/* ========================================================= */}
-        {/* TAB 10: LOG PENGUNJUNG (KHUSUS ADMIN)                     */}
+        {/* TAB 8: LOG AKSES PENGUNJUNG (ADMIN ONLY)                   */}
         {/* ========================================================= */}
         <section
           id="tab-visitorlog"
@@ -4320,27 +2653,28 @@ export default function App() {
             currentActiveTab === 'visitorlog' ? '' : 'hidden'
           }`}
         >
-          <div className="glass-card rounded-2xl p-5 sm:p-6 shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-700">
+          <div className="glass-card rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
               <div>
-                <h2 className="text-xl sm:text-2xl font-bold text-navy-900 dark:text-white">
+                <h2 className="text-base sm:text-lg font-bold text-navy-900 dark:text-white flex items-center gap-2">
+                  <Activity className="w-5 h-5 text-sky-600 dark:text-sky-400" />
                   Log Akses Pengunjung
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                  Riwayat kunjungan, aktivitas tab, dan perangkat pengunjung portal secara real-time.
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Riwayat kunjungan real-time pengunjung publik (tidak termasuk Admin).
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                {isAdminLoggedIn && (
+                <span className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                  Total Tercatat: {visitorLogs.length} Aktivitas Kunjungan
+                </span>
+                {isAdminLoggedIn && visitorLogs.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setVisitorLogs([]);
-                      showToast('Riwayat log pengunjung berhasil dibersihkan.');
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors"
+                    onClick={() => setVisitorLogs([])}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:hover:bg-rose-900/70 dark:text-rose-300 text-xs font-bold transition-colors"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" />
                     Bersihkan Log
                   </button>
                 )}
@@ -4348,80 +2682,19 @@ export default function App() {
             </div>
 
             {isAdminLoggedIn ? (
-              <div className="mt-5 space-y-4">
-                <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
-                  <span>Total Tercatat: {visitorLogs.length} Aktivitas Kunjungan</span>
-                  <span className="text-[11px] text-slate-400">Penyimpanan Sesi Lokal & Browser</span>
-                </div>
-
-                {visitorLogs.length === 0 ? (
-                  <div className="py-12 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/30">
-                    <p className="text-sm font-bold text-navy-900 dark:text-white">
-                      Belum Ada Log Kunjungan
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      Aktivitas kunjungan halaman akan tercatat di sini secara otomatis.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="bg-gradient-to-r from-[#1E40AF] to-[#2563EB] text-white text-xs uppercase tracking-wider">
-                            <th className="py-3.5 px-4">Waktu Akses</th>
-                            <th className="py-3 px-3">Status User</th>
-                            <th className="py-3 px-3">Alamat IP</th>
-                            <th className="py-3 px-3">Halaman / Tab</th>
-                            <th className="py-3 px-3">Perangkat</th>
-                            <th className="py-3 px-4">Informasi Browser</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/70 dark:bg-slate-900/50">
-                          {visitorLogs.map((log) => {
-                            const statusColor =
-                              log.userStatus === 'Admin'
-                                ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300'
-                                : log.userStatus === 'Guru'
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
-                                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
-                            return (
-                              <tr
-                                key={log.id}
-                                className="hover:bg-sky-50/70 dark:hover:bg-slate-800/70 transition-colors text-xs"
-                              >
-                                <td className="py-3 px-4 font-bold text-navy-900 dark:text-white whitespace-nowrap">
-                                  {log.timestamp}
-                                </td>
-                                <td className="py-3 px-3 whitespace-nowrap">
-                                  <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${statusColor}`}>
-                                    {log.userStatus || 'Anonim'}
-                                  </span>
-                                </td>
-                                <td className="py-3 px-3 font-mono font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                                  {log.ipAddress || log.ipMask || '127.0.0.1'}
-                                </td>
-                                <td className="py-3 px-3 font-semibold text-sky-700 dark:text-sky-400 whitespace-nowrap">
-                                  <span className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-900/50">
-                                    {log.tabId.toUpperCase()}
-                                  </span>
-                                </td>
-                                <td className="py-3 px-3 font-semibold whitespace-nowrap">
-                                  <span className="px-2 py-0.5 rounded-md text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                    {log.deviceType}
-                                  </span>
-                                </td>
-                                <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px] truncate max-w-xs" title={log.userAgent}>
-                                  {log.userAgent}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <div className="md:hidden space-y-2.5">
+              <div className="space-y-4">
+                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 hidden md:block">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                      <tr>
+                        <th className="py-3 px-4 font-bold">Waktu</th>
+                        <th className="py-3 px-4 font-bold">Status User</th>
+                        <th className="py-3 px-4 font-bold">Menu / Tab</th>
+                        <th className="py-3 px-4 font-bold">Alamat IP</th>
+                        <th className="py-3 px-4 font-bold">Perangkat</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                       {visitorLogs.map((log) => {
                         const statusColor =
                           log.userStatus === 'Admin'
@@ -4430,36 +2703,70 @@ export default function App() {
                             ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
                             : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
                         return (
-                          <div
-                            key={log.id}
-                            className="glass-subcard p-3.5 rounded-xl space-y-2 text-xs"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-navy-900 dark:text-white">
-                                {log.timestamp}
+                          <tr key={log.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
+                            <td className="py-3 px-4 font-semibold text-navy-900 dark:text-white whitespace-nowrap">
+                              {log.timestamp}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${statusColor}`}>
+                                {log.userStatus || 'Anonim'}
                               </span>
-                              <div className="flex items-center gap-1.5">
-                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${statusColor}`}>
-                                  {log.userStatus || 'Anonim'}
-                                </span>
-                                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300">
-                                  {log.tabId.toUpperCase()}
-                                </span>
-                              </div>
-                            </div>
-                            <div className="text-slate-700 dark:text-slate-200 font-mono text-[11px] flex items-center justify-between">
-                              <span>IP: <strong>{log.ipAddress || log.ipMask || '127.0.0.1'}</strong></span>
-                              <span>{log.deviceType}</span>
-                            </div>
-                            <div className="text-[10px] text-slate-400 font-mono truncate" title={log.userAgent}>
-                              {log.userAgent}
-                            </div>
-                          </div>
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300">
+                                {log.tabId.toUpperCase()}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                              {log.ipAddress || log.ipMask || '127.0.0.1'}
+                            </td>
+                            <td className="py-3 px-4 text-slate-500 whitespace-nowrap">
+                              {log.deviceType}
+                            </td>
+                          </tr>
                         );
                       })}
-                    </div>
-                  </>
-                )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="md:hidden space-y-2.5">
+                  {visitorLogs.map((log) => {
+                    const statusColor =
+                      log.userStatus === 'Admin'
+                        ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300'
+                        : log.userStatus === 'Guru'
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
+                        : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+                    return (
+                      <div
+                        key={log.id}
+                        className="glass-subcard p-3.5 rounded-xl space-y-2 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-navy-900 dark:text-white">
+                            {log.timestamp}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${statusColor}`}>
+                              {log.userStatus || 'Anonim'}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300">
+                              {log.tabId.toUpperCase()}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-slate-700 dark:text-slate-200 font-mono text-[11px] flex items-center justify-between">
+                          <span>IP: <strong>{log.ipAddress || log.ipMask || '127.0.0.1'}</strong></span>
+                          <span>{log.deviceType}</span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-mono truncate" title={log.userAgent}>
+                          {log.userAgent}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             ) : (
               <div className="py-12 px-4 text-center rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 space-y-3 mt-5">
