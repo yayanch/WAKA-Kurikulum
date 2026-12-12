@@ -87,6 +87,7 @@ import {
   JadwalModal,
   StaffModal,
   DokumenModal,
+  DokumenPreviewModal,
   WaliKelasModal,
   DriveFolderModal,
   DriveFileLinkModal,
@@ -474,6 +475,9 @@ export default function App() {
 
   const [dokumenModalOpen, setDokumenModalOpen] = useState(false);
   const [dokumenEditIndex, setDokumenEditIndex] = useState<number | null>(null);
+  const [previewDokumen, setPreviewDokumen] = useState<DokumenItem | null>(
+    null
+  );
 
   const [waliKelasModalOpen, setWaliKelasModalOpen] = useState(false);
   const [waliKelasEditIndex, setWaliKelasEditIndex] = useState<number | null>(
@@ -3702,6 +3706,14 @@ export default function App() {
                             </td>
                             <td className="py-3.5 px-4 text-right whitespace-nowrap">
                               <div className="inline-flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewDokumen(d)}
+                                  title="Preview Dokumen"
+                                  className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition-colors inline-flex items-center justify-center"
+                                >
+                                  <Eye className="w-4 h-4" />
+                                </button>
                                 {d.url ? (
                                   <a
                                     href={d.url}
@@ -3809,6 +3821,14 @@ export default function App() {
                             {d.ukuran}
                           </span>
                           <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewDokumen(d)}
+                              title="Preview Dokumen"
+                              className="p-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition-colors inline-flex items-center justify-center"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
                             {d.url ? (
                               <a
                                 href={d.url}
@@ -5382,6 +5402,13 @@ export default function App() {
           );
           setDokumenModalOpen(false);
         }}
+      />
+
+      <DokumenPreviewModal
+        isOpen={Boolean(previewDokumen)}
+        dokumen={previewDokumen}
+        onClose={() => setPreviewDokumen(null)}
+        onDownloadToast={(judul) => showToast(`Membuka dokumen ${judul}...`)}
       />
 
       <WaliKelasModal

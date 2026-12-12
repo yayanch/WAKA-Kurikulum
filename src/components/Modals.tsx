@@ -28,6 +28,11 @@ import {
   Minus,
   Plus,
   FilePlus2,
+  Eye,
+  Download,
+  ExternalLink,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import {
   FONT_OPTIONS,
@@ -4413,6 +4418,415 @@ export const FontSettingsModal: React.FC<FontSettingsModalProps> = ({
   );
 };
 
+interface DokumenPreviewModalProps {
+  isOpen: boolean;
+  dokumen: DokumenItem | null;
+  onClose: () => void;
+  onDownloadToast?: (title: string) => void;
+}
 
+type PreviewMode = 'iframe' | 'empty' | 'unsupported';
 
+interface ResolvedPreviewInfo {
+  mode: PreviewMode;
+  embedUrl: string | null;
+  reason?: string;
+}
 
+const OFFICE_NON_NATIVE_EXTS = new Set([
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'ppt',
+  'pptx',
+  'odt',
+  'ods',
+  'odp',
+  'rtf',
+]);
+
+const ARCHIVE_EXTS = new Set(['zip', 'rar', '7z', 'tar', 'gz']);
+
+const extractFileExt = (url: string, ukuran?: string): string => {
+  const cleanUrl = url.split('#')[0].split('?')[0].trim().toLowerCase();
+  const match = cleanUrl.match(/\.([a-z0-9]{2,6})$/);
+  if (match) return match[1];
+  if (ukuran) {
+    const parts = ukuran.split('•');
+    if (parts.length > 1) {
+      const extHint = parts[parts.length - 1].trim().toLowerCase();
+      if (/^[a-z0-9]{2,6}$/.test(extHint)) return extHint;
+    }
+  }
+  return '';
+};
+
+const isPrivateOrLocalHttpUrl = (rawUrl: string): boolean => {
+  if (rawUrl.startsWith('/')) return true;
+  try {
+    const parsed = new URL(rawUrl, window.location.origin);
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '0.0.0.0' ||
+      host.startsWith('192.168.') ||
+      host.startsWith('10.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+      parsed.origin === window.location.origin
+    );
+  } catch {
+    return true;
+  }
+};
+
+const resolveDokumenPreviewInfo = (
+  rawUrl: string,
+  ukuran?: string,
+  blobUrl?: string | null
+): ResolvedPreviewInfo => {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) {
+    return {
+      mode: 'empty',
+      embedUrl: null,
+      reason:
+        'Dokumen ini belum memiliki file atau tautan URL yang dapat ditampilkan dalam pratinjau.',
+    };
+  }
+
+  if (trimmed.startsWith('data:')) {
+    const mimeMatch = trimmed.match(/^data:([^;,]+)/i);
+    const mime = (mimeMatch?.[1] || '').toLowerCase();
+    const isNativeMime =
+      mime === 'application/pdf' ||
+      mime.startsWith('image/') ||
+      mime.startsWith('text/');
+
+    if (!isNativeMime && mime) {
+      return {
+        mode: 'unsupported',
+        embedUrl: null,
+        reason:
+          'Format dokumen ini tidak mendukung pratinjau langsung di browser. Silakan unduh dokumen untuk membukanya.',
+      };
+    }
+
+    return {
+      mode: 'iframe',
+      embedUrl: blobUrl || trimmed,
+    };
+  }
+
+  // Google Drive file link -> /preview
+  const driveFileMatch = trimmed.match(
+    /https?:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i
+  );
+  if (driveFileMatch?.[1]) {
+    return {
+      mode: 'iframe',
+      embedUrl: `https://drive.google.com/file/d/${driveFileMatch[1]}/preview`,
+    };
+  }
+
+  const driveOpenMatch = trimmed.match(
+    /https?:\/\/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]+)/i
+  );
+  if (driveOpenMatch?.[1]) {
+    return {
+      mode: 'iframe',
+      embedUrl: `https://drive.google.com/file/d/${driveOpenMatch[1]}/preview`,
+    };
+  }
+
+  // Google Docs / Sheets / Slides -> /preview
+  const googleDocsMatch = trimmed.match(
+    /https?:\/\/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/i
+  );
+  if (googleDocsMatch?.[1] && googleDocsMatch?.[2]) {
+    return {
+      mode: 'iframe',
+      embedUrl: `https://docs.google.com/${googleDocsMatch[1].toLowerCase()}/d/${googleDocsMatch[2]}/preview`,
+    };
+  }
+
+  const ext = extractFileExt(trimmed, ukuran);
+  if (ARCHIVE_EXTS.has(ext)) {
+    return {
+      mode: 'unsupported',
+      embedUrl: null,
+      reason:
+        'File arsip terkompresi tidak dapat ditampilkan di dalam iframe. Silakan unduh dokumen terlebih dahulu.',
+    };
+  }
+
+  if (OFFICE_NON_NATIVE_EXTS.has(ext)) {
+    if (!isPrivateOrLocalHttpUrl(trimmed) && /^https:\/\//i.test(trimmed)) {
+      return {
+        mode: 'iframe',
+        embedUrl: `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(
+          trimmed
+        )}`,
+      };
+    }
+    return {
+      mode: 'unsupported',
+      embedUrl: null,
+      reason:
+        'File dokumen Office lokal (.doc/.docx/.xls/.xlsx/.ppt/.pptx) tidak dapat dirender langsung di dalam iframe browser. Silakan gunakan tombol Unduh untuk membukanya.',
+    };
+  }
+
+  return {
+    mode: 'iframe',
+    embedUrl: trimmed,
+  };
+};
+
+export const DokumenPreviewModal: React.FC<DokumenPreviewModalProps> = ({
+  isOpen,
+  dokumen,
+  onClose,
+  onDownloadToast,
+}) => {
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [isFrameLoading, setIsFrameLoading] = useState(true);
+
+  useEffect(() => {
+    if (!isOpen || !dokumen?.url || !dokumen.url.startsWith('data:')) {
+      setBlobUrl(null);
+      return;
+    }
+
+    let activeUrl: string | null = null;
+    try {
+      const [header, base64OrEncoded] = dokumen.url.split(',');
+      if (header && base64OrEncoded !== undefined) {
+        const mimeMatch = header.match(/data:([^;]+)/i);
+        const mime = mimeMatch?.[1] || 'application/octet-stream';
+        const isBase64 = /;base64/i.test(header);
+        let bytes: Uint8Array;
+        if (isBase64) {
+          const binary = atob(base64OrEncoded);
+          bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i += 1) {
+            bytes[i] = binary.charCodeAt(i);
+          }
+        } else {
+          const decoded = decodeURIComponent(base64OrEncoded);
+          bytes = new TextEncoder().encode(decoded);
+        }
+        const blob = new Blob([bytes.buffer as ArrayBuffer], { type: mime });
+        activeUrl = URL.createObjectURL(blob);
+        setBlobUrl(activeUrl);
+      } else {
+        setBlobUrl(null);
+      }
+    } catch {
+      setBlobUrl(null);
+    }
+
+    return () => {
+      if (activeUrl) {
+        URL.revokeObjectURL(activeUrl);
+      }
+    };
+  }, [isOpen, dokumen?.url]);
+
+  const previewInfo = dokumen
+    ? resolveDokumenPreviewInfo(dokumen.url, dokumen.ukuran, blobUrl)
+    : { mode: 'empty' as PreviewMode, embedUrl: null };
+
+  useEffect(() => {
+    if (isOpen && previewInfo.mode === 'iframe' && previewInfo.embedUrl) {
+      setIsFrameLoading(true);
+    } else {
+      setIsFrameLoading(false);
+    }
+  }, [isOpen, previewInfo.mode, previewInfo.embedUrl]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen || !dokumen) return null;
+
+  const hasUrl = Boolean(dokumen.url && dokumen.url.trim());
+  const externalHref =
+    dokumen.url.startsWith('data:') && blobUrl ? blobUrl : dokumen.url;
+
+  return (
+    <div
+      className="fixed inset-0 z-[110] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl w-full max-w-5xl h-[88vh] max-h-[900px] shadow-2xl overflow-hidden flex flex-col animate-fade-in">
+        {/* Header */}
+        <div className="px-4 sm:px-6 py-3.5 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
+              <Eye className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-sm sm:text-base font-extrabold text-navy-900 dark:text-white truncate">
+                {dokumen.judul}
+              </h3>
+              <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="px-2 py-0.5 rounded-md font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
+                  {dokumen.kategori}
+                </span>
+                <span>{dokumen.tanggal}</span>
+                <span>•</span>
+                <span>{dokumen.ukuran}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {hasUrl && externalHref && (
+              <a
+                href={externalHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors"
+                title="Buka di Tab Baru"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Buka Tab Baru</span>
+              </a>
+            )}
+            {hasUrl ? (
+              <a
+                href={dokumen.url}
+                target={dokumen.url.startsWith('data:') ? undefined : '_blank'}
+                rel={
+                  dokumen.url.startsWith('data:')
+                    ? undefined
+                    : 'noopener noreferrer'
+                }
+                download={
+                  dokumen.url.startsWith('/uploads/') ||
+                  dokumen.url.startsWith('data:')
+                    ? `${dokumen.judul || 'dokumen'}`
+                    : undefined
+                }
+                onClick={() => onDownloadToast?.(dokumen.judul)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors"
+                title="Unduh Dokumen"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Unduh</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onDownloadToast?.(dokumen.judul)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors"
+                title="Unduh Dokumen"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Unduh</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup Preview"
+              className="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="relative flex-1 bg-slate-100 dark:bg-slate-950 overflow-hidden">
+          {previewInfo.mode === 'iframe' && previewInfo.embedUrl ? (
+            <>
+              {isFrameLoading && (
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-slate-100/90 dark:bg-slate-950/90">
+                  <Loader2 className="w-7 h-7 animate-spin text-sky-600 dark:text-sky-400" />
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Memuat pratinjau dokumen...
+                  </p>
+                </div>
+              )}
+              <iframe
+                key={previewInfo.embedUrl}
+                src={previewInfo.embedUrl}
+                title={`Preview ${dokumen.judul}`}
+                className="w-full h-full border-0 bg-white dark:bg-slate-950"
+                onLoad={() => setIsFrameLoading(false)}
+                onError={() => setIsFrameLoading(false)}
+                allowFullScreen
+              />
+            </>
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
+              <div className="w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 flex items-center justify-center mb-4">
+                <AlertCircle className="w-7 h-7" />
+              </div>
+              <h4 className="text-base font-bold text-navy-900 dark:text-white mb-1.5">
+                {previewInfo.mode === 'empty'
+                  ? 'Pratinjau Belum Tersedia'
+                  : 'Format Tidak Mendukung Pratinjau Iframe'}
+              </h4>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-md mb-5 leading-relaxed">
+                {previewInfo.reason}
+              </p>
+              {hasUrl && (
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <a
+                    href={dokumen.url}
+                    target={
+                      dokumen.url.startsWith('data:') ? undefined : '_blank'
+                    }
+                    rel={
+                      dokumen.url.startsWith('data:')
+                        ? undefined
+                        : 'noopener noreferrer'
+                    }
+                    download={
+                      dokumen.url.startsWith('/uploads/') ||
+                      dokumen.url.startsWith('data:')
+                        ? `${dokumen.judul || 'dokumen'}`
+                        : undefined
+                    }
+                    onClick={() => onDownloadToast?.(dokumen.judul)}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    Unduh Dokumen
+                  </a>
+                  {externalHref && (
+                    <a
+                      href={externalHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                      Buka Tautan
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
