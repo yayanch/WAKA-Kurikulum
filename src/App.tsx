@@ -2549,7 +2549,7 @@ export default function App() {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3.5 sm:gap-4">
               {[
                 {
                   tab: 'kalender' as TabId,
@@ -2557,30 +2557,16 @@ export default function App() {
                   metaId: 'badge-beranda-ta',
                   meta: `${kalenderAkademikData.length} Agenda`,
                   icon: CalendarDays,
-                  cardBg:
-                    'bg-gradient-to-br from-sky-100/85 via-white/70 to-cyan-100/80 dark:from-sky-900/55 dark:via-navy-900/65 dark:to-cyan-950/55 border-sky-200/90 dark:border-sky-400/25 hover:border-sky-300 dark:hover:border-sky-400/45',
-                  orbBg: 'bg-sky-400/35 dark:bg-sky-400/20',
-                  motifColor: 'text-sky-600/12 dark:text-sky-300/12',
-                  iconBox:
-                    'bg-sky-600 text-white shadow-sm shadow-sky-600/25',
-                  metaColor: 'text-sky-800/80 dark:text-sky-200/85',
-                  arrowHover:
-                    'group-hover:text-sky-600 dark:group-hover:text-sky-300',
+                  cardStyle:
+                    'bg-gradient-to-br from-[#2B59FF] to-[#815CFF] shadow-[0_12px_24px_-6px_rgba(68,91,255,0.45)] hover:shadow-[0_16px_30px_-6px_rgba(68,91,255,0.58)]',
                 },
                 {
                   tab: 'jadwal' as TabId,
                   title: 'Jadwal Pelajaran',
                   meta: `${jadwalPelajaranData.length} Jadwal`,
                   icon: Clock,
-                  cardBg:
-                    'bg-gradient-to-br from-indigo-100/85 via-white/70 to-blue-100/80 dark:from-indigo-900/55 dark:via-navy-900/65 dark:to-blue-950/55 border-indigo-200/90 dark:border-indigo-400/25 hover:border-indigo-300 dark:hover:border-indigo-400/45',
-                  orbBg: 'bg-indigo-400/35 dark:bg-indigo-400/20',
-                  motifColor: 'text-indigo-600/12 dark:text-indigo-300/12',
-                  iconBox:
-                    'bg-indigo-600 text-white shadow-sm shadow-indigo-600/25',
-                  metaColor: 'text-indigo-800/80 dark:text-indigo-200/85',
-                  arrowHover:
-                    'group-hover:text-indigo-600 dark:group-hover:text-indigo-300',
+                  cardStyle:
+                    'bg-gradient-to-br from-[#06BDA8] to-[#00DFAA] shadow-[0_12px_24px_-6px_rgba(6,189,168,0.42)] hover:shadow-[0_16px_30px_-6px_rgba(6,189,168,0.55)]',
                 },
                 {
                   tab: 'staff' as TabId,
@@ -2588,15 +2574,8 @@ export default function App() {
                   metaId: 'badge-beranda-staff',
                   meta: `${staffPengajarData.length} Guru Aktif`,
                   icon: UserCog,
-                  cardBg:
-                    'bg-gradient-to-br from-amber-100/85 via-white/70 to-orange-100/80 dark:from-amber-900/45 dark:via-navy-900/65 dark:to-orange-950/45 border-amber-200/90 dark:border-amber-400/25 hover:border-amber-300 dark:hover:border-amber-400/45',
-                  orbBg: 'bg-amber-400/35 dark:bg-amber-400/20',
-                  motifColor: 'text-amber-600/12 dark:text-amber-300/12',
-                  iconBox:
-                    'bg-amber-500 text-white shadow-sm shadow-amber-500/25',
-                  metaColor: 'text-amber-900/80 dark:text-amber-200/85',
-                  arrowHover:
-                    'group-hover:text-amber-600 dark:group-hover:text-amber-300',
+                  cardStyle:
+                    'bg-gradient-to-br from-[#FF5E8E] to-[#F4356B] shadow-[0_12px_24px_-6px_rgba(244,53,107,0.42)] hover:shadow-[0_16px_30px_-6px_rgba(244,53,107,0.55)]',
                 },
                 {
                   tab: 'nilai' as TabId,
@@ -2606,15 +2585,8 @@ export default function App() {
                     ? `${driveFolders.length} Folder`
                     : 'Arsip Ujian',
                   icon: FolderOpen,
-                  cardBg:
-                    'bg-gradient-to-br from-blue-100/85 via-white/70 to-sky-100/80 dark:from-blue-900/55 dark:via-navy-900/65 dark:to-sky-950/55 border-blue-200/90 dark:border-blue-400/25 hover:border-blue-300 dark:hover:border-blue-400/45',
-                  orbBg: 'bg-blue-500/30 dark:bg-blue-400/20',
-                  motifColor: 'text-blue-600/12 dark:text-blue-300/12',
-                  iconBox:
-                    'bg-blue-600 text-white shadow-sm shadow-blue-600/25',
-                  metaColor: 'text-blue-900/80 dark:text-blue-200/85',
-                  arrowHover:
-                    'group-hover:text-blue-600 dark:group-hover:text-blue-300',
+                  cardStyle:
+                    'bg-gradient-to-br from-[#0076E6] to-[#0FA7F7] shadow-[0_12px_24px_-6px_rgba(0,118,230,0.42)] hover:shadow-[0_16px_30px_-6px_rgba(0,118,230,0.55)]',
                 },
                 {
                   tab: 'dokumen' as TabId,
@@ -2622,15 +2594,8 @@ export default function App() {
                   metaId: 'badge-beranda-dokumen',
                   meta: `${dokumenKurikulumData.length} Dokumen`,
                   icon: FileText,
-                  cardBg:
-                    'bg-gradient-to-br from-emerald-100/85 via-white/70 to-teal-100/80 dark:from-emerald-900/50 dark:via-navy-900/65 dark:to-teal-950/50 border-emerald-200/90 dark:border-emerald-400/25 hover:border-emerald-300 dark:hover:border-emerald-400/45',
-                  orbBg: 'bg-emerald-400/35 dark:bg-emerald-400/20',
-                  motifColor: 'text-emerald-600/12 dark:text-emerald-300/12',
-                  iconBox:
-                    'bg-emerald-600 text-white shadow-sm shadow-emerald-600/25',
-                  metaColor: 'text-emerald-900/80 dark:text-emerald-200/85',
-                  arrowHover:
-                    'group-hover:text-emerald-600 dark:group-hover:text-emerald-300',
+                  cardStyle:
+                    'bg-gradient-to-br from-[#FF8B56] to-[#FFB946] shadow-[0_12px_24px_-6px_rgba(255,153,82,0.45)] hover:shadow-[0_16px_30px_-6px_rgba(255,153,82,0.58)]',
                 },
                 {
                   tab: 'walikelas' as TabId,
@@ -2638,15 +2603,8 @@ export default function App() {
                   metaId: 'badge-beranda-walikelas',
                   meta: `${waliKelasData.length} Rombel`,
                   icon: Users,
-                  cardBg:
-                    'bg-gradient-to-br from-purple-100/85 via-white/70 to-fuchsia-100/80 dark:from-purple-900/50 dark:via-navy-900/65 dark:to-fuchsia-950/50 border-purple-200/90 dark:border-purple-400/25 hover:border-purple-300 dark:hover:border-purple-400/45',
-                  orbBg: 'bg-purple-400/35 dark:bg-purple-400/20',
-                  motifColor: 'text-purple-600/12 dark:text-purple-300/12',
-                  iconBox:
-                    'bg-purple-600 text-white shadow-sm shadow-purple-600/25',
-                  metaColor: 'text-purple-900/80 dark:text-purple-200/85',
-                  arrowHover:
-                    'group-hover:text-purple-600 dark:group-hover:text-purple-300',
+                  cardStyle:
+                    'bg-gradient-to-br from-[#FF4C5B] to-[#FF7A68] shadow-[0_12px_24px_-6px_rgba(255,76,91,0.42)] hover:shadow-[0_16px_30px_-6px_rgba(255,76,91,0.55)]',
                 },
                 {
                   tab: 'lainnya' as TabId,
@@ -2654,15 +2612,8 @@ export default function App() {
                   metaId: 'badge-beranda-lainnya',
                   meta: `${lainnyaFolders.length} Folder`,
                   icon: FolderArchive,
-                  cardBg:
-                    'bg-gradient-to-br from-teal-100/85 via-white/70 to-cyan-100/80 dark:from-teal-900/50 dark:via-navy-900/65 dark:to-cyan-950/50 border-teal-200/90 dark:border-teal-400/25 hover:border-teal-300 dark:hover:border-teal-400/45',
-                  orbBg: 'bg-teal-400/35 dark:bg-teal-400/20',
-                  motifColor: 'text-teal-600/12 dark:text-teal-300/12',
-                  iconBox:
-                    'bg-teal-600 text-white shadow-sm shadow-teal-600/25',
-                  metaColor: 'text-teal-900/80 dark:text-teal-200/85',
-                  arrowHover:
-                    'group-hover:text-teal-600 dark:group-hover:text-teal-300',
+                  cardStyle:
+                    'bg-gradient-to-br from-[#7B4DFF] to-[#B85CFF] shadow-[0_12px_24px_-6px_rgba(123,77,255,0.42)] hover:shadow-[0_16px_30px_-6px_rgba(123,77,255,0.55)]',
                 },
               ].map((card) => {
                 const CardIcon = card.icon;
@@ -2674,31 +2625,32 @@ export default function App() {
                       e.preventDefault();
                       switchTab(card.tab);
                     }}
-                    className={`relative overflow-hidden cursor-pointer backdrop-blur-xl border rounded-2xl p-4 shadow-[0_8px_24px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_10px_26px_rgba(2,6,23,0.38),inset_0_1px_0_rgba(255,255,255,0.1)] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 flex flex-col justify-between gap-3.5 group ${card.cardBg}`}
+                    className={`relative overflow-hidden cursor-pointer rounded-[22px] p-4 min-h-[120px] hover:-translate-y-1 active:scale-[0.98] transition-all duration-200 flex flex-col justify-between gap-4 group text-white ${card.cardStyle}`}
                   >
-                    {/* Ambient Glow */}
-                    <div
+                    {/* Overlapping Translucent Geometric Arcs */}
+                    <svg
                       aria-hidden="true"
-                      className={`pointer-events-none absolute -top-7 -right-7 w-20 h-20 rounded-full blur-xl ${card.orbBg}`}
-                    />
+                      viewBox="0 0 160 160"
+                      preserveAspectRatio="none"
+                      className="pointer-events-none absolute inset-0 w-full h-full transition-transform duration-300 group-hover:scale-105"
+                    >
+                      <circle cx="45" cy="138" r="105" fill="#FFFFFF" fillOpacity="0.11" />
+                      <circle cx="168" cy="42" r="82" fill="#FFFFFF" fillOpacity="0.12" />
+                    </svg>
 
                     <div className="relative z-10 flex items-center justify-between gap-2">
-                      <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${card.iconBox}`}
-                      >
+                      <div className="w-10 h-10 rounded-xl bg-white/20 ring-1 ring-white/25 backdrop-blur-[2px] text-white flex items-center justify-center shrink-0">
                         <CardIcon className="w-5 h-5" />
                       </div>
-                      <ArrowRight
-                        className={`w-4 h-4 text-slate-500/75 dark:text-slate-400 group-hover:translate-x-0.5 transition-all duration-150 shrink-0 ${card.arrowHover}`}
-                      />
+                      <ArrowRight className="w-4 h-4 text-white/80 group-hover:text-white group-hover:translate-x-0.5 transition-all duration-150 shrink-0" />
                     </div>
                     <div className="relative z-10 min-w-0">
-                      <h3 className="text-sm font-bold text-navy-900 dark:text-white leading-snug truncate">
+                      <h3 className="text-sm font-bold text-white leading-snug truncate [text-shadow:0_1px_2px_rgba(0,0,0,0.14)]">
                         {card.title}
                       </h3>
                       <p
                         id={card.metaId}
-                        className={`text-xs font-semibold mt-0.5 tabular-nums truncate ${card.metaColor}`}
+                        className="text-xs font-semibold mt-0.5 tabular-nums truncate text-white/90 [text-shadow:0_1px_2px_rgba(0,0,0,0.12)]"
                       >
                         {card.meta}
                       </p>
