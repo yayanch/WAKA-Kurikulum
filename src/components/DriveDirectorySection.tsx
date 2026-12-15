@@ -131,7 +131,7 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
   const [filterJenis, setFilterJenis] = useState('ALL');
   const [inlineFileSearch, setInlineFileSearch] = useState('');
   const [inlineFilePage, setInlineFilePage] = useState(1);
-  const ITEMS_PER_PAGE = 20;
+  const [itemsPerPage, setItemsPerPage] = useState<number>(10);
 
   const [liveDriveFilesMap, setLiveDriveFilesMap] = useState<
     Record<number, DriveFileItem[]>
@@ -166,10 +166,10 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
     setInlineFilePage(1);
   }, [activeInlineFolderId]);
 
-  // Reset page on search change
+  // Reset page on search change or items per page change
   useEffect(() => {
     setInlineFilePage(1);
-  }, [inlineFileSearch]);
+  }, [inlineFileSearch, itemsPerPage]);
 
   const driveSearchTerms = filterSearch
     .toLowerCase()
@@ -280,10 +280,10 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
           return inlineSearchTerms.every((term) => fileText.includes(term));
         });
 
-  const totalPages = Math.ceil(filteredInlineFolderFiles.length / ITEMS_PER_PAGE) || 1;
+  const totalPages = Math.ceil(filteredInlineFolderFiles.length / itemsPerPage) || 1;
   const paginatedInlineFolderFiles = filteredInlineFolderFiles.slice(
-    (inlineFilePage - 1) * ITEMS_PER_PAGE,
-    inlineFilePage * ITEMS_PER_PAGE
+    (inlineFilePage - 1) * itemsPerPage,
+    inlineFilePage * itemsPerPage
   );
 
   const activeInlineFolderIdExtracted = activeInlineFolder
@@ -1274,26 +1274,41 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
               )
             ) : (
               <>
-                <div className="relative max-w-md">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    id={`inline-${idPrefix}-search`}
-                    value={inlineFileSearch}
-                    onChange={(e) => setInlineFileSearch(e.target.value)}
-                    placeholder="Cari nama file di dalam folder ini..."
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-                  />
-                  {inlineFileSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setInlineFileSearch('')}
-                      aria-label="Hapus pencarian file"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      id={`inline-${idPrefix}-search`}
+                      value={inlineFileSearch}
+                      onChange={(e) => setInlineFileSearch(e.target.value)}
+                      placeholder="Cari nama file di dalam folder ini..."
+                      className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    />
+                    {inlineFileSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setInlineFileSearch('')}
+                        aria-label="Hapus pencarian file"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 self-end sm:self-auto text-xs">
+                    <span className="font-semibold text-slate-600 dark:text-slate-300">Tampil:</span>
+                    <select
+                      value={itemsPerPage}
+                      onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                      className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-sky-500"
                     >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
+                      <option value={5}>5 per halaman</option>
+                      <option value={10}>10 per halaman (Default)</option>
+                      <option value={20}>20 per halaman</option>
+                      <option value={50}>50 per halaman</option>
+                    </select>
+                  </div>
                 </div>
 
                 {filteredInlineFolderFiles.length === 0 ? (
