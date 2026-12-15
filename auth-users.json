@@ -3,8 +3,8 @@
     "username": "admin",
     "role": "admin",
     "displayName": "Admin Kurikulum",
-    "salt": "157d11e48be8cd85d22f4fb650dbcfab",
-    "passwordHash": "2f1fdbde7c9a03f6d1075d8ad27542ff13c015804a277552dff772dae8fa598c6b438054d1fef6028199b4710ad804b6bc3bccccb3c240558f741fafa6eed6df"
+    "salt": "e7eaa2dc791bcc0e3e50dbe92a9c438f",
+    "passwordHash": "5fc9b2d5059b6cc5150cf370f3904ca461aefbc51847c50b96a418b9acbdb571622a84ebbf1d5d800da2a9a4d78f38459e08f8147e10113676530f5b59f6b883"
   },
   {
     "username": "sas_guru",
