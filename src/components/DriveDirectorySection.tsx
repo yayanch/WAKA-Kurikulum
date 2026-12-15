@@ -130,6 +130,8 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
   const [filterSearch, setFilterSearch] = useState('');
   const [filterJenis, setFilterJenis] = useState('ALL');
   const [inlineFileSearch, setInlineFileSearch] = useState('');
+  const [inlineFilePage, setInlineFilePage] = useState(1);
+  const ITEMS_PER_PAGE = 20;
 
   const [liveDriveFilesMap, setLiveDriveFilesMap] = useState<
     Record<number, DriveFileItem[]>
@@ -158,10 +160,16 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
     }
   }, [isRestricted, hasProtectedAccess]);
 
-  // Clear inline search whenever folder changes
+  // Clear inline search & reset page whenever folder changes
   useEffect(() => {
     setInlineFileSearch('');
+    setInlineFilePage(1);
   }, [activeInlineFolderId]);
+
+  // Reset page on search change
+  useEffect(() => {
+    setInlineFilePage(1);
+  }, [inlineFileSearch]);
 
   const driveSearchTerms = filterSearch
     .toLowerCase()
@@ -271,6 +279,12 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
             .toLowerCase();
           return inlineSearchTerms.every((term) => fileText.includes(term));
         });
+
+  const totalPages = Math.ceil(filteredInlineFolderFiles.length / ITEMS_PER_PAGE) || 1;
+  const paginatedInlineFolderFiles = filteredInlineFolderFiles.slice(
+    (inlineFilePage - 1) * ITEMS_PER_PAGE,
+    inlineFilePage * ITEMS_PER_PAGE
+  );
 
   const activeInlineFolderIdExtracted = activeInlineFolder
     ? extractDriveFolderId(activeInlineFolder.url)
@@ -1311,7 +1325,7 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200 dark:divide-slate-700 text-sm bg-white/70 dark:bg-slate-900/50">
-                          {filteredInlineFolderFiles.map(
+                          {paginatedInlineFolderFiles.map(
                             ({ file, originalIndex }) => {
                               const { viewHref, downloadHref } = buildFileLinks(
                                 file,
@@ -1441,7 +1455,7 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                     </div>
 
                     <div className="md:hidden space-y-2.5">
-                      {filteredInlineFolderFiles.map(
+                      {paginatedInlineFolderFiles.map(
                         ({ file, originalIndex }) => {
                           const { viewHref, downloadHref } = buildFileLinks(
                             file,
@@ -1563,6 +1577,63 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                       )}
                     </div>
                   </>
+                )}
+
+                {/* Paging Bar */}
+                {totalPages > 1 && (
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-200 dark:border-slate-800 text-xs">
+                    <p className="text-slate-500 dark:text-slate-400">
+                      Menampilkan halaman <span className="font-bold text-navy-900 dark:text-white">{inlineFilePage}</span> dari <span className="font-bold text-navy-900 dark:text-white">{totalPages}</span> ({filteredInlineFolderFiles.length} total file)
+                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={inlineFilePage <= 1}
+                        onClick={() => setInlineFilePage((p) => Math.max(1, p - 1))}
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold disabled:opacity-40 transition-colors"
+                      >
+                        Sebelumnya
+                      </button>
+                      <div className="flex items-center gap-1 px-1">
+                        {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+                          const active = page === inlineFilePage;
+                          if (
+                            totalPages > 7 &&
+                            Math.abs(page - inlineFilePage) > 2 &&
+                            page !== 1 &&
+                            page !== totalPages
+                          ) {
+                            if (Math.abs(page - inlineFilePage) === 3) {
+                              return <span key={page} className="px-1 text-slate-400">...</span>;
+                            }
+                            return null;
+                          }
+                          return (
+                            <button
+                              key={page}
+                              type="button"
+                              onClick={() => setInlineFilePage(page)}
+                              className={`w-8 h-8 rounded-xl font-bold transition-all ${
+                                active
+                                  ? 'bg-sky-600 text-white shadow-sm'
+                                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-sky-400'
+                              }`}
+                            >
+                              {page}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={inlineFilePage >= totalPages}
+                        onClick={() => setInlineFilePage((p) => Math.min(totalPages, p + 1))}
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold disabled:opacity-40 transition-colors"
+                      >
+                        Berikutnya
+                      </button>
+                    </div>
+                  </div>
                 )}
               </>
             )}
