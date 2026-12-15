@@ -315,17 +315,9 @@ export async function fetchCurriculumModule<T>(
               : 'Database Kurikulum',
         };
       }
-    } else if (moduleId === 'drive' && (res.status === 401 || res.status === 403)) {
-      if (!auth.currentUser) {
-        return null;
-      }
     }
   } catch {
     // Fall through to local/Firestore check if server route is unreachable
-  }
-
-  if (moduleId === 'drive' && !auth.currentUser) {
-    return null;
   }
 
   // 2. If this browser already has local admin modifications, do NOT overwrite with older initial Firestore seed data
@@ -346,8 +338,26 @@ export async function fetchCurriculumModule<T>(
     }
     const data = snap.data() as CurriculumModuleDoc<T>;
     if (Array.isArray(data.items)) {
+      const isStaffAuth = Boolean(authSessionToken || auth.currentUser);
+      const items =
+        moduleId === 'drive' && !isStaffAuth
+          ? (data.items.map((item) => {
+              if (
+                item &&
+                typeof item === 'object' &&
+                (item as { isProtected?: boolean }).isProtected === true
+              ) {
+                return {
+                  ...(item as Record<string, unknown>),
+                  url: '',
+                  files: [],
+                } as T;
+              }
+              return item;
+            }) as T[])
+          : data.items;
       return {
-        items: data.items,
+        items,
         sourceLabel:
           typeof data.sourceLabel === 'string' && data.sourceLabel.length > 0
             ? data.sourceLabel

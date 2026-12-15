@@ -269,7 +269,8 @@ export default function App() {
   const [authUser, setAuthUser] = useState<AuthSessionUser | null>(null);
   const isAdminLoggedIn = authUser?.role === 'admin';
   const isGuruLoggedIn = authUser?.role === 'guru';
-  const canViewHasilUjian = isAdminLoggedIn || isGuruLoggedIn;
+  const canViewHasilUjian = true;
+  const canAccessProtectedHasilUjian = isAdminLoggedIn || isGuruLoggedIn;
   const canManageHasilUjian = isAdminLoggedIn;
   const canManageDokumen = isAdminLoggedIn;
   const canManageBerita = isAdminLoggedIn;
@@ -326,7 +327,9 @@ export default function App() {
       DEFAULT_SOURCE_LABEL
   );
 
-  const [driveFolders, setDriveFolders] = useState<DriveFolderItem[]>([]);
+  const [driveFolders, setDriveFolders] = useState<DriveFolderItem[]>(() =>
+    loadFromStorage(STORAGE_KEYS.DRIVE, defaultDriveFolders, true)
+  );
   const [lainnyaFolders, setLainnyaFolders] = useState<DriveFolderItem[]>(() =>
     loadFromStorage(STORAGE_KEYS.LAINNYA, defaultLainnyaFolders, true)
   );
@@ -675,7 +678,6 @@ export default function App() {
     let isMounted = true;
     try {
       localStorage.removeItem(STORAGE_KEYS.ADMIN);
-      localStorage.removeItem(STORAGE_KEYS.DRIVE);
     } catch {
       // Ignore storage errors
     }
@@ -981,41 +983,39 @@ export default function App() {
     }
   }, [waliKelasData, waliKelasSourceLabel]);
 
-  // Load Hasil Ujian (Drive folders) strictly for authenticated Guru / Admin sessions
+  // Load Hasil Ujian (Drive folders) on mount and whenever auth changes, redacting protected folders when logged out
   useEffect(() => {
     let isMounted = true;
-    try {
-      localStorage.removeItem(STORAGE_KEYS.DRIVE);
-    } catch {
-      // Ignore storage errors
+    if (!canAccessProtectedHasilUjian) {
+      setDriveFolders((prev) =>
+        prev.map((folder) =>
+          folder.isProtected ? { ...folder, url: '', files: [] } : folder
+        )
+      );
     }
-
-    if (!canViewHasilUjian) {
-      setDriveFolders([]);
-      setActiveInlineFolderId(null);
-      return () => {
-        isMounted = false;
-      };
-    }
-
     fetchCurriculumModule<DriveFolderItem>('drive')
       .then((driveDoc) => {
         if (!isMounted) return;
         if (driveDoc) {
           setDriveFolders(driveDoc.items);
-        } else {
-          setDriveFolders(JSON.parse(JSON.stringify(defaultDriveFolders)));
         }
       })
       .catch(() => {
-        if (!isMounted) return;
-        setDriveFolders(JSON.parse(JSON.stringify(defaultDriveFolders)));
+        // Keep localStorage / default data if network fetch fails
       });
 
     return () => {
       isMounted = false;
     };
-  }, [canViewHasilUjian, authUser?.username]);
+  }, [canAccessProtectedHasilUjian, authUser?.username]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.DRIVE, JSON.stringify(driveFolders));
+    } catch (err) {
+      console.warn('Gagal menyimpan folder hasil ujian ke localStorage:', err);
+    }
+  }, [driveFolders]);
 
   useEffect(() => {
     try {
@@ -1333,9 +1333,6 @@ export default function App() {
     setMobileMenuOpen(false);
     if (tabId === 'nilai') {
       setActiveInlineFolderId(null);
-      if (!canViewHasilUjian) {
-        setAdminLoginModalOpen(true);
-      }
     }
     if (tabId === 'lainnya') {
       setActiveLainnyaInlineFolderId(null);
@@ -1886,11 +1883,6 @@ export default function App() {
                       setDriveAccessToken(null);
                       setAuthUser(null);
                       setIsEditingBerita(false);
-                      setDriveFolders([]);
-                      setActiveInlineFolderId(null);
-                      if (currentActiveTab === 'nilai') {
-                        switchTab('beranda');
-                      }
                       showToast(
                         wasGuru
                           ? `Anda telah keluar dari akun Guru (${currentUsername || 'guru'}).`
@@ -4155,9 +4147,10 @@ export default function App() {
           isActiveTab={currentActiveTab === 'nilai'}
           folders={driveFolders}
           isRestricted={!canViewHasilUjian}
+          canAccessProtected={canAccessProtectedHasilUjian}
           canEdit={canManageHasilUjian}
           canReset={isAdminLoggedIn}
-          canPersistSync={Boolean(isAdminLoggedIn && (auth.currentUser || authUser))}
+          canPersistSync={Boolean(isAdminLoggedIn)}
           driveAccessToken={driveAccessToken}
           onDriveAuthExpired={() => setDriveAccessToken(null)}
           activeInlineFolderId={activeInlineFolderId}
@@ -4205,6 +4198,21 @@ export default function App() {
           }}
           onOpenLogin={() => setAdminLoginModalOpen(true)}
           onBackHome={() => switchTab('beranda')}
+          onToggleFolderProtection={(folderId) => {
+            if (!isAdminLoggedIn) return;
+            const target = driveFolders.find((f) => f.id === folderId);
+            if (!target) return;
+            const nextProtected = !target.isProtected;
+            const next = driveFolders.map((f) =>
+              f.id === folderId ? { ...f, isProtected: nextProtected } : f
+            );
+            updateDriveData(next, editSourceLabel);
+            showToast(
+              nextProtected
+                ? `Folder "${target.judul}" kini diproteksi (wajib login Guru / Admin).`
+                : `Proteksi folder "${target.judul}" dibuka (akses publik).`
+            );
+          }}
           showToast={showToast}
         />
 

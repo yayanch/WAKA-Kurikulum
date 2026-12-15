@@ -77,6 +77,7 @@ export interface DriveFolderItem {
   url: string;
   keterangan: string;
   files: DriveFileItem[];
+  isProtected?: boolean;
 }
 
 export interface BeritaItem {

@@ -569,28 +569,40 @@ async function startServer() {
       res.status(400).json({ error: 'Module ID tidak valid.' });
       return;
     }
-    if (moduleId === 'drive') {
-      const authResult = resolveRequestAuth(req);
-      if (
-        !authResult ||
-        (authResult.user.role !== 'admin' && authResult.user.role !== 'guru')
-      ) {
-        res.status(401).json({
-          error: 'Hanya akun Guru atau Admin yang dapat melihat Hasil Ujian.',
-        });
-        return;
-      }
-    }
     const allModules = readStoredModules();
     const entry = allModules[moduleId];
     if (!entry) {
       res.json({ exists: false });
       return;
     }
+    const rawItems = Array.isArray(entry.items) ? entry.items : [];
+    const authResult = resolveRequestAuth(req);
+    const isStaffAuth =
+      !!authResult &&
+      (authResult.user.role === 'admin' || authResult.user.role === 'guru');
+
+    const responseItems =
+      moduleId === 'drive' && !isStaffAuth
+        ? rawItems.map((item) => {
+            if (
+              item &&
+              typeof item === 'object' &&
+              (item as { isProtected?: boolean }).isProtected === true
+            ) {
+              return {
+                ...(item as Record<string, unknown>),
+                url: '',
+                files: [],
+              };
+            }
+            return item;
+          })
+        : rawItems;
+
     res.json({
       exists: true,
       moduleId: entry.moduleId,
-      items: Array.isArray(entry.items) ? entry.items : [],
+      items: responseItems,
       sourceLabel: entry.sourceLabel || 'Database Server Kurikulum',
       updatedAt: entry.updatedAt || Date.now(),
     });
@@ -749,18 +761,24 @@ async function startServer() {
     const isStaffAuth =
       !!authResult &&
       (authResult.user.role === 'admin' || authResult.user.role === 'guru');
-
     if (!isStaffAuth) {
       const allModules = readStoredModules();
-      const lainnyaItems = Array.isArray(allModules.lainnya?.items)
-        ? (allModules.lainnya.items as Array<{ url?: string }>)
+      const driveItems = Array.isArray(allModules.drive?.items)
+        ? (allModules.drive.items as Array<{
+            url?: string;
+            isProtected?: boolean;
+          }>)
         : [];
-      const isPublicLainnyaFolder = lainnyaItems.some(
-        (item) => typeof item?.url === 'string' && extractFolderId(item.url) === folderId
+      const isProtectedDriveFolder = driveItems.some(
+        (item) =>
+          item?.isProtected === true &&
+          typeof item?.url === 'string' &&
+          extractFolderId(item.url) === folderId
       );
-      if (!isPublicLainnyaFolder) {
+      if (isProtectedDriveFolder) {
         res.status(401).json({
-          error: 'Hanya akun Guru atau Admin yang dapat melihat Hasil Ujian.',
+          error:
+            'Folder Hasil Ujian ini diproteksi. Silakan login sebagai Guru atau Admin.',
           files: [],
         });
         return;

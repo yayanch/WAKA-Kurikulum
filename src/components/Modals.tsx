@@ -33,6 +33,8 @@ import {
   ExternalLink,
   Loader2,
   AlertCircle,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 import {
   FONT_OPTIONS,
@@ -1461,6 +1463,7 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
   const [isFetchingDrive, setIsFetchingDrive] = useState(false);
   const [driveSyncMsg, setDriveSyncMsg] = useState<string | null>(null);
   const [keterangan, setKeterangan] = useState('');
+  const [isProtected, setIsProtected] = useState(false);
   const [urlError, setUrlError] = useState(false);
 
   useEffect(() => {
@@ -1475,6 +1478,7 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
       setUrl(initialData.url);
       setFilesText((initialData.files || []).map((f) => f.name).join('\n'));
       setKeterangan(initialData.keterangan);
+      setIsProtected(Boolean(initialData.isProtected));
     } else {
       setJudul('');
       setJenis(defaultJenis);
@@ -1483,6 +1487,7 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
       setUrl('');
       setFilesText('');
       setKeterangan('');
+      setIsProtected(false);
     }
   }, [initialData, isOpen, defaultJenis]);
 
@@ -1586,6 +1591,7 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
       url: trimmedUrl,
       keterangan: keterangan.trim().slice(0, 400),
       files: parsedFiles,
+      ...(isLainnya ? {} : { isProtected }),
     });
   };
 
@@ -1754,6 +1760,33 @@ export const DriveFolderModal: React.FC<DriveFolderModalProps> = ({
               </p>
             )}
           </div>
+          {!isLainnya && (
+            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60">
+              <label className="flex items-start gap-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={isProtected}
+                  onChange={(e) => setIsProtected(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-navy-900 dark:text-white">
+                    {isProtected ? (
+                      <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    ) : (
+                      <Unlock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    )}
+                    <span>Proteksi Folder (Wajib Login Guru / Admin)</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                    {isProtected
+                      ? 'Folder terkunci: hanya akun Guru atau Admin yang login yang dapat membuka dan melihat file di dalam folder ini.'
+                      : 'Folder terbuka untuk umum: semua pengunjung dapat membuka folder ini tanpa login.'}
+                  </p>
+                </div>
+              </label>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
               Keterangan Singkat
