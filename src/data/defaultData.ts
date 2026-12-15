@@ -65,6 +65,7 @@ export interface DriveFileItem {
   webContentLink?: string;
   mimeType?: string;
   isManualLink?: boolean;
+  isHidden?: boolean;
 }
 
 export interface DriveFolderItem {

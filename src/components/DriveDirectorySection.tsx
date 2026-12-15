@@ -6,6 +6,7 @@ import {
   Edit3,
   ExternalLink,
   Eye,
+  EyeOff,
   FileSpreadsheet,
   Folder,
   FolderPlus,
@@ -78,6 +79,7 @@ interface DriveDirectorySectionProps {
   onOpenLogin?: () => void;
   onBackHome?: () => void;
   onToggleFolderProtection?: (folderId: number) => void;
+  onToggleFileHidden?: (folderId: number, fileIndex: number) => void;
   showToast: (message: string) => void;
 }
 
@@ -116,6 +118,7 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
   onOpenLogin,
   onBackHome,
   onToggleFolderProtection,
+  onToggleFileHidden,
   showToast,
 }) => {
   const isNilai = sectionId === 'nilai';
@@ -236,9 +239,14 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
       : null;
 
   const activeInlineFolderFiles: DriveFileItem[] = activeInlineFolder
-    ? liveDriveFilesMap[activeInlineFolder.id] !== undefined
-      ? liveDriveFilesMap[activeInlineFolder.id]
-      : activeInlineFolder.files || []
+    ? (() => {
+        const rawFiles =
+          liveDriveFilesMap[activeInlineFolder.id] !== undefined
+            ? liveDriveFilesMap[activeInlineFolder.id]
+            : activeInlineFolder.files || [];
+        if (canEdit) return rawFiles;
+        return rawFiles.filter((f) => !f.isHidden);
+      })()
     : [];
 
   const inlineSearchTerms = inlineFileSearch
@@ -1365,6 +1373,33 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                                         onOpenEditFileLinkModal &&
                                         onDeleteFileLink && (
                                           <>
+                                            {isNilai && onToggleFileHidden && (
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  onToggleFileHidden(
+                                                    activeInlineFolder.id,
+                                                    originalIndex
+                                                  )
+                                                }
+                                                title={
+                                                  file.isHidden
+                                                    ? 'Tampilkan File (Batalkan Sembunyi)'
+                                                    : 'Sembunyikan File dari Pengunjung'
+                                                }
+                                                className={`p-2 rounded-xl transition-colors ${
+                                                  file.isHidden
+                                                    ? 'bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+                                                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                                }`}
+                                              >
+                                                {file.isHidden ? (
+                                                  <EyeOff className="w-4 h-4" />
+                                                ) : (
+                                                  <Eye className="w-4 h-4" />
+                                                )}
+                                              </button>
+                                            )}
                                             <button
                                               type="button"
                                               onClick={() =>
@@ -1418,14 +1453,21 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                               className="p-3.5 rounded-xl bg-white/85 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3"
                             >
                               <div className="min-w-0">
-                                <a
-                                  href={viewHref}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="block text-xs font-bold text-navy-900 dark:text-white truncate hover:text-sky-600 dark:hover:text-sky-400"
-                                >
-                                  {file.name}
-                                </a>
+                                <div className="flex items-center gap-1.5">
+                                  <a
+                                    href={viewHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="block text-xs font-bold text-navy-900 dark:text-white truncate hover:text-sky-600 dark:hover:text-sky-400"
+                                  >
+                                    {file.name}
+                                  </a>
+                                  {file.isHidden && (
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 shrink-0">
+                                      Disembunyikan
+                                    </span>
+                                  )}
+                                </div>
                                 <p className="text-[11px] text-slate-500 mt-0.5">
                                   {file.type || 'Dokumen'} • {file.size || '-'}{' '}
                                   • {file.updated || '-'}
@@ -1453,10 +1495,37 @@ export const DriveDirectorySection: React.FC<DriveDirectorySectionProps> = ({
                                 >
                                   <Download className="w-4 h-4" />
                                 </a>
-                                {canEdit &&
+                                 {canEdit &&
                                   onOpenEditFileLinkModal &&
                                   onDeleteFileLink && (
                                     <>
+                                      {isNilai && onToggleFileHidden && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            onToggleFileHidden(
+                                              activeInlineFolder.id,
+                                              originalIndex
+                                            )
+                                          }
+                                          title={
+                                            file.isHidden
+                                              ? 'Tampilkan File (Batalkan Sembunyi)'
+                                              : 'Sembunyikan File dari Pengunjung'
+                                          }
+                                          className={`p-2 rounded-xl ${
+                                            file.isHidden
+                                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+                                              : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                          }`}
+                                        >
+                                          {file.isHidden ? (
+                                            <EyeOff className="w-4 h-4" />
+                                          ) : (
+                                            <Eye className="w-4 h-4" />
+                                          )}
+                                        </button>
+                                      )}
                                       <button
                                         type="button"
                                         onClick={() =>

@@ -4213,6 +4213,25 @@ export default function App() {
                 : `Proteksi folder "${target.judul}" dibuka (akses publik).`
             );
           }}
+          onToggleFileHidden={(folderId, fileIndex) => {
+            if (!isAdminLoggedIn) return;
+            const next = driveFolders.map((folder) => {
+              if (folder.id !== folderId) return folder;
+              const files = Array.isArray(folder.files) ? [...folder.files] : [];
+              if (files[fileIndex]) {
+                const targetFile = files[fileIndex];
+                const nextHidden = !targetFile.isHidden;
+                files[fileIndex] = { ...targetFile, isHidden: nextHidden };
+                showToast(
+                  nextHidden
+                    ? `File "${targetFile.name}" berhasil disembunyikan dari pengunjung.`
+                    : `File "${targetFile.name}" kembali ditampilkan ke pengunjung.`
+                );
+              }
+              return { ...folder, files };
+            });
+            updateDriveData(next, editSourceLabel);
+          }}
           showToast={showToast}
         />
 
